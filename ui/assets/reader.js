@@ -11,7 +11,19 @@ export const bus = new EventTarget();
 const emit = (t, d = {}) => bus.dispatchEvent(new CustomEvent(t, { detail: d }));
 export const R = { id: null, doc: null, paras: [], segs: [], chapters: [], marks: [], chap: -1, paraSegs: new Map(), cum: [0],
   els: new Map(), words: new Map(), curPara: -1, curWord: null, lineTop: null, follow: true, hosts: [], segSt: new Map(),
-  loadSeq: 0, tapSeq: 0, active: false, saved: '' };
+  loadSeq: 0, tapSeq: 0, active: false, saved: '', pendingPlay: null };
+
+export function requestAutoplay(id, { chap = null } = {}) {
+  R.pendingPlay = { id, chap };
+}
+
+export function jumpToChapter(c, { play = true } = {}) {
+  if (!R.chapters || c == null || c < 0 || c >= R.chapters.length) return;
+  const seg = R.chapters[c].seg;
+  renderChapter(c);
+  window.scrollTo({ top: 0 });
+  goSeg(seg, { play });
+}
 
 const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 function lastLE(arr, x, key = (v) => v) { let lo = 0, hi = arr.length - 1, k = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (key(arr[m]) <= x) { k = m; lo = m + 1; } else hi = m - 1; } return k; }
@@ -34,9 +46,18 @@ function index() {
 
 export async function openReader(id) {
   R.active = true;
+  const pending = R.pendingPlay && R.pendingPlay.id === id ? R.pendingPlay : null;
+  if (pending) R.pendingPlay = null;
   if (R.id === id && R.doc) {
     emit('opened');
     refreshStates();
+    if (pending) {
+      if (pending.chap != null && R.chapters[pending.chap]) {
+        jumpToChapter(pending.chap, { play: true });
+      } else if (!player.playing && R.segs.length) {
+        player.play(Math.max(0, player.cur), player.t0 || 0);
+      }
+    }
     requestAnimationFrame(() => followEl(R.curWord || R.els.get(R.curPara), true, true));
     return;
   }
@@ -71,10 +92,47 @@ export async function openReader(id) {
     const local = JSON.parse(localStorage.getItem(`lorelei:pos:${id}`) || 'null');
     if (local && Number.isFinite(Number(local.seg)) && (!pos.updated || Number(local.at) >= Number(pos.updated))) pos = local;
   } catch { /* no local position */ }
-  const seg = Math.min(Math.max(0, pos.seg || 0), Math.max(0, R.segs.length - 1));
+  let seg = Math.min(Math.max(0, pos.seg || 0), Math.max(0, R.segs.length - 1));
+  let t0 = pos.t || 0;
+  if (pending && pending.chap != null && R.chapters[pending.chap]) {
+    seg = R.chapters[pending.chap].seg;
+    t0 = 0;
+  }
   renderChapter(R.segs.length ? chapterOfSeg(seg) : 0);
   emit('opened');
-  if (R.segs.length) { player.cue(seg, pos.t || 0); requestAnimationFrame(() => followEl(R.els.get(R.segs[seg].para), true, true)); }
+  if (R.segs.length) {
+    if (pending) player.play(seg, t0);
+    else player.cue(seg, t0);
+    requestAnimationFrame(() => followEl(R.els.get(R.segs[seg].para), true, true));
+  }
+}
+
+// Append newly streamed chapters (e.g. from Extensions) without interrupting active playback.
+export async function appendReload(id) {
+  if (!R.doc || R.id !== id) return false;
+  let d;
+  try { d = await getDoc(id, { fresh: true }); } catch { return false; }
+  if (!R.doc || R.id !== id) return false;
+  const nextSegs = d.segments || [];
+  if (nextSegs.length <= R.segs.length) {
+    R.doc = d.doc;
+    return false;
+  }
+  R.doc = d.doc;
+  R.paras = d.paras || [];
+  R.segs = nextSegs;
+  R.chapters = d.chapters && d.chapters.length ? d.chapters : R.chapters;
+  index();
+  player.nseg = R.segs.length;
+  if (R.chap >= 0 && R.chap < R.chapters.length) {
+    const last = R.chap >= R.chapters.length - 1, nx = R.chapters[R.chap + 1];
+    const ch = R.chapters[R.chap];
+    $('#endTitle').textContent = last ? 'The end' : `End of ${ch.title || 'this chapter'}`;
+    $('#endNote').textContent = last ? 'You reached the end of this document.' : `Next: ${nx.title || 'the next chapter'}`;
+    $('#endNext').textContent = last ? 'Back to library' : 'Continue to the next chapter';
+  }
+  emit('opened');
+  return true;
 }
 
 export function renderChapter(c) {

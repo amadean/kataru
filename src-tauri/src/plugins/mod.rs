@@ -23,6 +23,7 @@ pub mod cast;
 pub mod translate;
 pub mod podcast;
 pub mod scan;
+pub mod extensions;
 // PLUGIN-MODULES-END
 
 use kit::{Kit, Plugin, Reply, Request};
@@ -53,6 +54,7 @@ pub fn registry() -> &'static [Plugin] {
         all.push(translate::plugin());
         all.push(podcast::plugin());
         all.push(scan::plugin());
+        all.push(extensions::plugin());
         // PLUGINS-END
         all
     })
