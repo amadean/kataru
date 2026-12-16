@@ -1,6 +1,6 @@
 // Kataru service worker: app shell (network first), audio (cache first, immutable), and per-document
 // offline copies. /api/* stays network-only except for documents the user downloaded on purpose.
-const SHELL_C = 'kataru-shell-v8';
+const SHELL_C = 'kataru-shell-v9';
 const AUDIO_C = 'lorelei-audio-v1';
 const COVER_C = 'lorelei-covers-v1';
 const INDEX_C = 'lorelei-offline-v1';
@@ -8,6 +8,7 @@ const INDEX_KEY = '/__offline_index';
 const DOC_PREFIX = 'lorelei-doc-';
 const SHELL = ['/', '/assets/app.css', '/assets/palette.css', '/assets/app.js', '/assets/palette.js', '/assets/bridge.js', '/assets/host.js', '/assets/util.js', '/assets/store.js', '/assets/theme.js',
   '/assets/library.js', '/assets/reader.js', '/assets/controls.js', '/assets/playback.js', '/assets/player.js', '/assets/native-player.js', '/assets/queue-player.js', '/assets/sheets.js', '/assets/offline.js',
+  '/fonts/geist-latin.woff2', '/fonts/newsreader-latin.woff2', '/fonts/newsreader-latin-italic.woff2',
   '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon-maskable-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -184,7 +185,7 @@ self.addEventListener('fetch', (e) => {
   }
   if (url.pathname.startsWith('/audio/')) { e.respondWith(audioFirst(req)); return; }
   if (url.pathname.startsWith('/covers/')) { e.respondWith(cacheFirst(COVER_C, req, false)); return; }
-  if (req.mode === 'navigate' || SHELL.includes(url.pathname) || url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/')) {
+  if (req.mode === 'navigate' || SHELL.includes(url.pathname) || url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/') || url.pathname.startsWith('/fonts/')) {
     e.respondWith(networkFirst(req));
   }
 });

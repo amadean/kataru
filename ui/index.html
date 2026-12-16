@@ -3,17 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://api.fontshare.com; font-src 'self' https://cdn.fontshare.com https://api.fontshare.com; img-src 'self' data: blob: https://*.fish.audio https://gutenberg.org https://*.gutenberg.org https://standardebooks.org https://*.standardebooks.org https://archive.org https://*.archive.org https://*.us.archive.org asset: http://asset.localhost; media-src 'self' blob: asset: http://asset.localhost http://127.0.0.1:* https://*.r2.cloudflarestorage.com https://*.fish.audio https://archive.org https://*.archive.org https://*.us.archive.org; connect-src 'self' ipc: http://ipc.localhost asset: http://asset.localhost http://127.0.0.1:*; manifest-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob: https://*.fish.audio https://gutenberg.org https://*.gutenberg.org https://standardebooks.org https://*.standardebooks.org https://archive.org https://*.archive.org https://*.us.archive.org asset: http://asset.localhost; media-src 'self' blob: asset: http://asset.localhost http://127.0.0.1:* https://*.r2.cloudflarestorage.com https://*.fish.audio https://archive.org https://*.archive.org https://*.us.archive.org; connect-src 'self' ipc: http://ipc.localhost asset: http://asset.localhost http://127.0.0.1:*; manifest-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="theme-color" content="#141210">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Kataru</title>
 <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="preconnect" href="https://api.fontshare.com">
-<link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
-<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=switzer@400,500,600&display=swap">
-<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=gambetta@400,500&display=swap">
+<link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/newsreader-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/app.css">
 <link rel="stylesheet" href="/assets/palette.css">
 </head>
@@ -67,10 +65,14 @@
 <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
 <symbol id="i-grid-list" viewBox="0 0 24 24"><rect x="3" y="4" width="4" height="4" rx="1"/><path d="M10 6h11"/><rect x="3" y="10" width="4" height="4" rx="1"/><path d="M10 12h11"/><rect x="3" y="16" width="4" height="4" rx="1"/><path d="M10 18h11"/></symbol>
 <symbol id="i-command" viewBox="0 0 24 24"><path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3Z"/></symbol>
+<symbol id="i-library" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></symbol>
+<symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></symbol>
+<symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/></symbol>
+<symbol id="i-kataru" viewBox="0 0 24 24"><path d="M2.5 6.5A2.5 2.5 0 0 1 5 4h4.5c1.2 0 2.1.6 2.5 1.5.4-.9 1.3-1.5 2.5-1.5H19a2.5 2.5 0 0 1 2.5 2.5v11a2 2 0 0 1-2 2h-5c-1.2 0-2.1.5-2.5 1.3-.4-.8-1.3-1.3-2.5-1.3h-5a2 2 0 0 1-2-2v-11Z"/><path d="M8.5 10.5v3M12 8.5v7M15.5 10.5v3" stroke="var(--accent)"/></symbol>
 </defs></svg>
 
 <header class="topbar homebar" id="homebar">
-  <h1 class="wordmark"><a href="#/library">Kataru</a></h1>
+  <h1 class="wordmark"><a href="#/library"><svg class="wordmark__ico" aria-hidden="true"><use href="#i-kataru"/></svg><span>Kataru</span></a></h1>
   <nav class="tabs" aria-label="Sections" id="tabs">
     <a class="tab" href="#/library" data-tab="library">Library</a>
     <a class="tab" href="#/discover" data-tab="discover">Discover</a>
@@ -91,7 +93,12 @@
   <section class="resume" id="resumeWrap" aria-label="Continue listening" hidden>
     <div id="resume"></div>
   </section>
-  <section class="import" aria-labelledby="importH">
+  <div class="import-scrim" id="importScrim" hidden></div>
+  <section class="import" id="importPanel" aria-labelledby="importH">
+    <div class="import__sheet-head">
+      <h2 class="h2">Add to library</h2>
+      <button class="key key--icon" id="addCloseBtn" type="button" aria-label="Close add menu"><svg class="ico"><use href="#i-x"/></svg></button>
+    </div>
     <div class="import__bar">
       <h2 class="import__label" id="importH">Add</h2>
       <div class="import__row">
@@ -118,18 +125,25 @@
   <section class="shelf" aria-labelledby="shelfH">
     <div class="shelf__head">
       <h2 class="h2" id="shelfH">Library <span class="muted" id="shelfCount"></span></h2>
-      <div class="seg seg--inline lib-view" id="libViewToggle" role="radiogroup" aria-label="Library layout">
-        <button class="seg__b" role="radio" type="button" data-view="grid" aria-checked="true" aria-label="Grid view" title="Grid view"><svg class="ico"><use href="#i-grid"/></svg></button>
-        <button class="seg__b" role="radio" type="button" data-view="list" aria-checked="false" aria-label="List view" title="List view"><svg class="ico"><use href="#i-grid-list"/></svg></button>
+      <div class="shelf__acts">
+        <button class="key key--ink chip shelf__add" id="addOpenBtn" type="button" aria-label="Add to library"><svg class="ico"><use href="#i-plus"/></svg><span>Add</span></button>
+        <div class="seg seg--inline lib-view" id="libViewToggle" role="radiogroup" aria-label="Library layout">
+          <button class="seg__b" role="radio" type="button" data-view="grid" aria-checked="true" aria-label="Grid view" title="Grid view"><svg class="ico"><use href="#i-grid"/></svg></button>
+          <button class="seg__b" role="radio" type="button" data-view="list" aria-checked="false" aria-label="List view" title="List view"><svg class="ico"><use href="#i-grid-list"/></svg></button>
+        </div>
       </div>
     </div>
     <ol class="stack" id="stack"></ol>
     <div class="empty" id="empty" hidden>
       <p class="empty__t">Nothing to listen to yet</p>
       <p class="muted">Add a book, a webnovel, a link to an article, or some text, and Kataru reads it to you.</p>
-      <a class="key key--wide" href="#/discover"><svg class="ico"><use href="#i-book"/></svg><span>Find a free classic</span></a>
+      <div class="empty__acts">
+        <button class="key key--ink key--wide" id="emptyAddBtn" type="button"><svg class="ico"><use href="#i-plus"/></svg><span>Add book or link</span></button>
+        <a class="key key--wide" href="#/x/extensions"><svg class="ico"><use href="#i-globe2"/></svg><span>Browse webnovels</span></a>
+      </div>
     </div>
   </section>
+  <button class="fab" id="addFab" type="button" aria-label="Add to library"><svg class="ico"><use href="#i-plus"/></svg></button>
 </main>
 
 <main id="discover" class="view view--discover" aria-label="Discover" hidden>
@@ -232,6 +246,14 @@
     <svg class="ico ico--fill mini__i mini__i--pause"><use href="#i-pause"/></svg>
   </button>
 </aside>
+
+<nav class="bnav" id="bnav" aria-label="Primary navigation">
+  <a class="bnav__b" href="#/library" data-tab="library"><span class="bnav__ico"><svg class="ico"><use href="#i-library"/></svg></span><span class="bnav__l">Library</span></a>
+  <a class="bnav__b" href="#/x/extensions" data-tab="x:extensions"><span class="bnav__ico"><svg class="ico"><use href="#i-globe2"/></svg></span><span class="bnav__l">Webnovels</span></a>
+  <a class="bnav__b" href="#/discover" data-tab="discover"><span class="bnav__ico"><svg class="ico"><use href="#i-compass"/></svg></span><span class="bnav__l">Discover</span></a>
+  <a class="bnav__b" href="#/x/voices" data-tab="x:voices"><span class="bnav__ico"><svg class="ico"><use href="#i-mic"/></svg></span><span class="bnav__l">Voices</span></a>
+  <button class="bnav__b" id="bnavMoreBtn" type="button" aria-haspopup="menu"><span class="bnav__ico"><svg class="ico"><use href="#i-dots"/></svg></span><span class="bnav__l">More</span></button>
+</nav>
 
 <dialog class="sheet" id="voiceSheet" aria-labelledby="voiceH">
   <div class="sheet__head"><h2 class="h2" id="voiceH">Voice</h2><button class="key key--icon js-close" type="button" aria-label="Close"><svg class="ico"><use href="#i-x"/></svg></button></div>

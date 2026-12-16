@@ -29,7 +29,7 @@ let H, ICON, TOAST, COVER, BYLINE, MAKESHEET, POPOVER, OPENSHEET, APP;
 
 const S = {
   q: '', sort: 'recent', kind: '', filter: 'all', collection: '',
-  select: false, sel: new Set(),
+  select: false, sel: new Set(), drawerOpen: false,
   items: [], total: 0, archived: 0, counts: null,
   collections: [], flags: new Map(), members: new Map(), flagsReady: false,
 };
@@ -161,7 +161,7 @@ function build(box) {
   sort.value = S.sort;
   sort.addEventListener('change', () => { S.sort = sort.value; loadFiltered().catch(() => {}); });
 
-  parts = { q, sort, pills: [], collections: null, selectBtn: null, bar: null, barCount: null, manage: null };
+  parts = { q, sort, pills: [], collections: null, selectBtn: null, bar: null, barCount: null, manage: null, drawer: null, toggle: null };
 
   const sortPick = H('label', { class: 'sh__pick' },
     H('span', { class: 'small muted sh__pick-l', text: 'Sort' }),
@@ -191,7 +191,18 @@ function build(box) {
     return b;
   });
   chips.append(...parts.pills);
-  filterRow.append(chips);
+
+  parts.toggle = H('button', {
+    class: 'key key--icon sh__toggle', type: 'button',
+    'aria-expanded': String(S.drawerOpen), 'aria-label': 'Search, sort and collections', title: 'Search, sort and collections',
+  }, ICON('sliders'));
+  parts.toggle.addEventListener('click', () => {
+    S.drawerOpen = !S.drawerOpen;
+    paint();
+    if (S.drawerOpen && parts.q) parts.q.focus();
+  });
+
+  filterRow.append(chips, parts.toggle);
 
   const colRow = H('div', { class: 'sh__row sh__row--cols' });
   parts.collections = H('div', { class: 'sh__chips sh__chips--cols', role: 'group', 'aria-label': 'Collections' });
@@ -199,6 +210,8 @@ function build(box) {
   manage.addEventListener('click', () => openCollectionsSheet());
   parts.manage = manage;
   colRow.append(parts.collections);
+
+  parts.drawer = H('div', { class: 'sh__drawer' }, form, colRow);
 
   parts.barCount = H('span', { class: 'small' });
   const bar = H('div', { class: 'sh__bar', hidden: true });
@@ -211,7 +224,7 @@ function build(box) {
     doneBtn);
   parts.bar = bar;
 
-  root.append(form, filterRow, colRow, bar);
+  root.append(filterRow, parts.drawer, bar);
   box.append(root);
   paint();
   if (active()) {
@@ -261,6 +274,13 @@ function paint() {
   parts.bar.hidden = !S.select;
   parts.barCount.replaceChildren(H('b', { text: String(n) }), ' selected');
   for (const b of parts.bar.querySelectorAll('button')) b.disabled = n === 0 && b.dataset.keep !== '1';
+
+  const hasDrawerFilter = !!(S.q.trim() || S.sort !== 'recent' || S.collection || S.select);
+  if (parts.drawer) parts.drawer.classList.toggle('is-open', S.drawerOpen || hasDrawerFilter);
+  if (parts.toggle) {
+    parts.toggle.setAttribute('aria-expanded', String(S.drawerOpen || hasDrawerFilter));
+    parts.toggle.classList.toggle('has-active', hasDrawerFilter);
+  }
 }
 
 function chipCounts() {
@@ -371,7 +391,15 @@ function slipFor(it) {
     tail.append(dots);
   }
 
-  li.append(open, COVER(it),
+  const art = H('div', { class: 'slip__art' }, COVER(it));
+  const p = Number(it.progress) || 0;
+  if (p > 0.004) {
+    const fill = H('i');
+    fill.style.width = APP.ui.pct(p);
+    art.append(H('div', { class: 'slip__art-prog', 'aria-hidden': 'true' }, fill));
+  }
+
+  li.append(open, art,
     H('div', { class: 'slip__body' },
       H('p', { class: 'slip__title', text: it.title || 'Untitled' }),
       H('p', { class: 'slip__by' }, ICON(kindIcon(it.kind)), H('span', { text: BYLINE(it) })),

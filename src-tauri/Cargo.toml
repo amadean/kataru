@@ -1,6 +1,6 @@
 [package]
 name = "kataru"
-version = "0.11.0"
+version = "0.11.1"
 description = "Kataru — your books and webnovels, read aloud in natural voices"
 authors = ["Kataru"]
 edition = "2021"

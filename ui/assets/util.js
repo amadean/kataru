@@ -114,14 +114,30 @@ export const LANG = {
 export const langName = (code) => LANG[String(code || '').toLowerCase()] || String(code || '').toUpperCase();
 
 // ---------- covers ----------
-const HUES = {
-  epub: '#1D5C4B', pdf: '#5E5436', docx: '#33546B', txt: '#4D6658', md: '#4D6658', html: '#2F6670',
-  url: '#2F6670', image: '#5B5266', paste: '#466B55', podcast: '#173F35', audiobook: '#274A5A',
-  gutenberg: '#3F5A4C', webnovel: '#5C422B',
+// Studio clothbound & nocturnal poster palettes: [top, bottom, accent-tint]
+const POSTER_PALETTES = [
+  ['#3B2D22', '#1C1510', '#EAB564'], // Nocturne Espresso & Gold
+  ['#2A233E', '#141020', '#B5A6F0'], // Twilight Plum
+  ['#1A3B36', '#0D1F1C', '#7DD3C4'], // Deep Rhine Jade
+  ['#1E3346', '#0E1A26', '#89C4EC'], // Midnight Marine
+  ['#472729', '#211112', '#E59B9E'], // Crimson Velvet
+  ['#3D3520', '#1D190F', '#DFC47B'], // Antique Brass
+  ['#25372C', '#111B15', '#8FD1A9'], // Forest Moss
+  ['#36283B', '#19121C', '#D2A6E0'], // Dusk Orchid
+  ['#23363C', '#101B1F', '#86C9D8'], // Slate Fjord
+];
+const KIND_PALETTE = {
+  epub: 2, pdf: 5, docx: 3, txt: 6, md: 6, html: 8, url: 8,
+  image: 7, paste: 0, podcast: 2, audiobook: 3, gutenberg: 5, webnovel: 0,
 };
-// shelf: cloth-binding hues drawn from Kataru's warm nocturnal & river palette
-const SHELF = ['#5C422B', '#274A5A', '#5B465E', '#1D5C4B', '#6B4F3F', '#33546B', '#5E5436', '#3F5A4C', '#463850'];
-function hash(s) { let x = 0; for (const c of String(s)) x = (x * 31 + c.charCodeAt(0)) | 0; return Math.abs(x); }
+function hash(s) {
+  let x = 2166136261;
+  for (const c of String(s || '')) {
+    x ^= c.charCodeAt(0);
+    x = Math.imul(x, 16777619);
+  }
+  return x >>> 0;
+}
 
 export function cover(doc, cls = 'cover') {
   if (doc.cover) {
@@ -132,20 +148,24 @@ export function cover(doc, cls = 'cover') {
   return tcover(doc, cls);
 }
 export function tcover(doc, cls = 'cover') {
-  const n = hash(doc.id || doc.title);
-  const base = (doc.kind === 'gutenberg' || doc.kind === 'webnovel') ? SHELF[n % SHELF.length] : (HUES[doc.kind] || HUES.epub);
+  const n = hash(`${doc.title || ''}|${doc.id || ''}`);
+  const idx = n % POSTER_PALETTES.length;
+  const [c1, c2, cHi] = POSTER_PALETTES[idx];
   const el = h('div', { class: `${cls} tcover`, 'aria-hidden': 'true' });
-  el.style.setProperty('--tc-bg', `color-mix(in oklab, ${base} ${78 + (n % 22)}%, ${n % 2 ? '#000' : '#fff'})`);
+  el.style.setProperty('--tc-bg', c1);
+  el.style.setProperty('--tc-bg2', c2);
+  el.style.setProperty('--tc-hi', cHi);
   const title = doc.title || 'Untitled', L = title.length;
-  el.style.setProperty('--tc-fs', L <= 16 ? '17cqi' : L <= 34 ? '14.5cqi' : L <= 60 ? '12cqi' : '10.5cqi');
+  el.style.setProperty('--tc-fs', L <= 16 ? '16.5cqi' : L <= 34 ? '14cqi' : L <= 60 ? '11.5cqi' : '10cqi');
   el.append(h('span', { class: 'tcover__t', text: title }));
-  const foot = h('span', {}, h('span', { class: 'tcover__rule' }));
-  foot.style.display = 'grid'; foot.style.gap = '4px';
+  const foot = h('span', { class: 'tcover__foot' }, h('span', { class: 'tcover__rule' }));
   if (doc.kind === 'podcast') {
     const w = h('span', { class: 'tcover__waves' });
     for (let i = 0; i < 6; i++) { const b = h('i'); b.style.height = `${30 + ((n >> i) % 7) * 10}%`; w.append(b); }
     foot.append(w);
-  } else if (doc.author) foot.append(h('span', { class: 'tcover__a', text: doc.author }));
+  } else if (doc.author) {
+    foot.append(h('span', { class: 'tcover__a', text: doc.author }));
+  }
   el.append(foot);
   return el;
 }

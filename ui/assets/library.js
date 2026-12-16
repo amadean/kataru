@@ -151,6 +151,17 @@ function badgesFor(doc) {
   return pills.length ? h('div', { class: 'slip__badges' }, ...pills) : null;
 }
 
+function artFor(doc) {
+  const wrap = h('div', { class: 'slip__art' }, cover(doc));
+  const p = Number(doc.progress) || 0;
+  if (p > 0.004) {
+    const fill = h('i');
+    fill.style.width = pct(p);
+    wrap.append(h('div', { class: 'slip__art-prog', 'aria-hidden': 'true' }, fill));
+  }
+  return wrap;
+}
+
 function slipFor(doc) {
   const left = docLeft(doc);
   const acts = host.items('libraryDocActions', { doc });
@@ -163,7 +174,7 @@ function slipFor(doc) {
     : h('button', { class: 'key slip__del', type: 'button', 'aria-label': `Remove ${doc.title}`, onclick: (e) => { e.stopPropagation(); removeDoc(doc); } }, icon('trash'));
   return h('li', { class: 'slip', dataset: { id: doc.id } },
     h('button', { class: 'slip__btn', type: 'button', 'aria-label': `Open ${doc.title}`, onclick: () => openDoc(doc) }),
-    cover(doc),
+    artFor(doc),
     h('div', { class: 'slip__body' },
       h('p', { class: 'slip__title', text: doc.title || 'Untitled' }),
       h('p', { class: 'slip__by' }, icon(kindIcon(doc.kind)), h('span', { text: byline(doc) })),
@@ -186,22 +197,22 @@ async function renderResume(items) {
   const hold = h('article', { class: 'hold' },
     h('div', { class: 'hold__top' }, cov,
       h('div', { class: 'hold__meta' },
+        h('span', { class: 'hold__eyebrow', text: started ? 'Continue listening' : 'Up next' }),
         h('p', { class: 'hold__title', text: pick.title || 'Untitled' }),
-        h('p', { class: 'small muted', text: byline(pick) }))),
+        h('p', { class: 'hold__by small muted', text: byline(pick) }))),
     quote,
     h('div', { class: 'hold__where' },
       h('span', { text: started ? `${pct(pick.progress)} listened` : 'Not started' }),
       h('span', { text: `${fmtMin(pick.minutes_left)} left` })),
     bar(pick.progress),
-    h('a', { class: 'key key--ink key--wide hold__go', href: pick.kind === 'audiobook' ? `#/x/listen/${enc(pick.id)}` : `#/read/${enc(pick.id)}` }, icon('play', 'ico ico--fill'), h('span', { text: started ? 'Resume' : 'Start listening' })));
+    h('a', { class: 'key key--ink key--wide hold__go', href: pick.kind === 'audiobook' ? `#/x/listen/${enc(pick.id)}` : `#/read/${enc(pick.id)}`, 'aria-label': `${started ? 'Resume' : 'Start listening to'} ${pick.title || 'Untitled'}` }, icon('play', 'ico ico--fill'), h('span', { class: 'hold__go-l', text: started ? 'Resume' : 'Listen' })));
   hold.style.setProperty('--ambient', fallbackTint(pick.id));
   const applyTint = () => { if (hold.isConnected) hold.style.setProperty('--ambient', extractCoverTint(cov, pick.id)); };
   if (cov.tagName === 'IMG') {
     if (cov.complete && cov.naturalWidth) applyTint();
     else cov.addEventListener('load', applyTint, { once: true });
   }
-  box.replaceChildren(h('h2', { class: 'h2', text: 'Continue' }), hold);
-  box.firstChild.style.marginBottom = '18px';
+  box.replaceChildren(h('h2', { class: 'h2 hold__h', text: 'Continue' }), hold);
   try {
     const d = await getDoc(pick.id);
     if (seq !== resumeSeq || !quote.isConnected) return;
@@ -238,6 +249,7 @@ export async function doImport(fd, label) {
   try {
     const doc = await api.post('/api/import', fd);
     await loadLibrary();
+    document.dispatchEvent(new CustomEvent('kataru:imported', { detail: { doc } }));
     toast(`Added “${doc.title}”`, { action: 'Open', onAction: () => openDoc(doc), ms: 6000 });
     return doc;
   } catch (e) {
@@ -253,6 +265,12 @@ export function wireImport() {
   const forms = { link: $('#linkForm'), paste: $('#pasteForm') };
   for (const b of document.querySelectorAll('.js-mode')) {
     b.addEventListener('click', () => {
+      const panel = $('#importPanel');
+      if (panel && !panel.classList.contains('is-open')) {
+        panel.classList.add('is-open');
+        const scrim = $('#importScrim');
+        if (scrim && window.matchMedia && window.matchMedia('(max-width: 860px)').matches) scrim.hidden = false;
+      }
       const m = b.dataset.mode, open = forms[m].hidden;
       for (const [k, f] of Object.entries(forms)) f.hidden = !(k === m && open);
       for (const x of document.querySelectorAll('.js-mode')) x.setAttribute('aria-expanded', String(x === b && open));

@@ -1,5 +1,14 @@
 **Kataru (語る) reads your books, webnovels, articles and PDFs aloud in natural voices — with every word highlighted as it's spoken.**
 
+### New in 0.11.1
+
+- **Native Mobile & Editorial UI Rebuild:** inspired by Atsumaru, Kotatsu, Mihon, Apple Books, Spotify, and Readwise Reader.
+- **Bundled Offline Studio Typography:** ships variable `Geist` (UI) and `Newsreader` (editorial serif & reader prose) `.woff2` fonts locally in the bundle with zero external font latency.
+- **Native Mobile Bottom Navigation Bar:** frosted 5-tab thumb-zone bar (`Library`, `Webnovels`, `Discover`, `Voices`, `More`) with glowing active pill halos; automatically hides inside the Reader.
+- **Content-First Library & Poster Wall:** collapsed 4 rows of mobile form chrome into 1 feathered scrollable filter pill bar + on-demand `Sliders` drawer, compact horizontal *Continue Listening* hero with glowing circular Play button, borderless 3-column poster wall with 9 curated multi-stop editorial cover palettes, glowing `+N new` badges, and flush bottom-edge cover progress strips.
+- **Thumb-Zone `+` FAB & Slide-Up Add Sheet:** quick bottom-sheet import drawer on mobile + floating Spotify-style Mini-Player tucked cleanly above the bottom bar.
+- **Serene Reader Polish:** fixed duplicate chapter titles, borderless luminous active-paragraph wash, single-line progress timestamps, and native drag-handle bottom sheets.
+
 ### New in 0.11.0
 
 - **Rebranded to Kataru** with the new **Nocturne Pulse** icon across Android, macOS, Windows, Linux, iOS, and PWA.
@@ -13,7 +22,7 @@
 
 | Your device | File |
 | --- | --- |
-| Android phone or tablet | `Kataru_0.11.0_android-arm64.apk` (older phones: `…android-armv7.apk`) |
+| Android phone or tablet | `Kataru_0.11.1_android-arm64.apk` (older phones: `…android-armv7.apk`) |
 | Windows | `…x64-setup.exe` |
 | Mac with Apple chip (M1 or newer) | `…aarch64.dmg` |
 | Older Intel Mac | `…x64.dmg` |
