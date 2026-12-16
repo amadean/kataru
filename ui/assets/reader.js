@@ -142,7 +142,7 @@ export function renderChapter(c) {
   const first = R.paras[p0];
   const t = $('#chapterTitle');
   t.textContent = ch.title || '';
-  t.hidden = !ch.title || (first && first.kind === 'h' && norm(first.text) === norm(ch.title))
+  t.hidden = !ch.title || (first && norm(first.text) === norm(ch.title))
     || (R.chapters.length === 1 && norm(ch.title) === norm(R.doc.title));
   const frag = document.createDocumentFragment();
   for (let p = p0; p < p1; p++) frag.append(paraEl(p));

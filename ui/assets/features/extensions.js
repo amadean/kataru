@@ -666,7 +666,7 @@ export default function init(host) {
   }
 
   function coverEl(item, sourceId, cls = 'ext__cover') {
-    const fallback = tcover({ id: item.url || item.title, title: item.title, author: item.author, kind: 'url' }, cls);
+    const fallback = tcover({ id: item.url || item.title, title: item.title, author: item.author, kind: 'webnovel' }, cls);
     if (!item.cover) return fallback;
     const box = fallback;
     const key = `${sourceId}:${item.cover}`;

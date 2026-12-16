@@ -21,19 +21,41 @@ function secondaryViews() {
 }
 
 function paintNavActive() {
-  for (const t of $$('.tab')) {
+  for (const t of $$('.tab, .bnav__b[data-tab]')) {
     if (t.dataset.tab === current) t.setAttribute('aria-current', 'page');
     else t.removeAttribute('aria-current');
   }
-  const moreBtn = $('#navMoreBtn');
-  if (moreBtn) {
-    const sec = secondaryViews();
-    moreBtn.hidden = sec.length === 0;
-    const onSec = sec.some((v) => `x:${v.id}` === current);
-    moreBtn.classList.toggle('is-active', onSec);
-    if (onSec) moreBtn.setAttribute('aria-current', 'page');
-    else moreBtn.removeAttribute('aria-current');
+  const sec = secondaryViews();
+  const onSec = sec.some((v) => `x:${v.id}` === current);
+  for (const btn of [$('#navMoreBtn'), $('#bnavMoreBtn')]) {
+    if (!btn) continue;
+    btn.hidden = sec.length === 0;
+    btn.classList.toggle('is-active', onSec);
+    if (onSec) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
   }
+}
+
+function setAddOpen(open) {
+  const panel = $('#importPanel'), scrim = $('#importScrim');
+  if (!panel) return;
+  panel.classList.toggle('is-open', !!open);
+  if (scrim) scrim.hidden = !open;
+}
+
+function wireAddPanel() {
+  for (const id of ['#addFab', '#addOpenBtn', '#emptyAddBtn']) {
+    const b = $(id);
+    if (b) b.addEventListener('click', () => setAddOpen(!$('#importPanel')?.classList.contains('is-open')));
+  }
+  const close = $('#addCloseBtn');
+  if (close) close.addEventListener('click', () => setAddOpen(false));
+  const scrim = $('#importScrim');
+  if (scrim) scrim.addEventListener('click', () => setAddOpen(false));
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && $('#importPanel')?.classList.contains('is-open')) setAddOpen(false);
+  });
+  document.addEventListener('kataru:imported', () => setAddOpen(false));
 }
 
 function paintTabs() {
@@ -57,8 +79,8 @@ function wireNavChrome() {
   }
   const cmdTrigger = $('#cmdTrigger');
   if (cmdTrigger) cmdTrigger.addEventListener('click', () => openPalette());
-  const moreBtn = $('#navMoreBtn');
-  if (moreBtn) {
+  for (const moreBtn of [$('#navMoreBtn'), $('#bnavMoreBtn')]) {
+    if (!moreBtn) continue;
     moreBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       const sec = secondaryViews();
@@ -71,6 +93,7 @@ function wireNavChrome() {
       popover(moreBtn, items, { label: 'More sections' });
     });
   }
+  wireAddPanel();
 }
 
 async function route() {
@@ -92,7 +115,7 @@ async function route() {
   }
   if (baseHash === '#/add') {
     location.hash = '#/library';
-    setTimeout(() => { const b = $('.js-mode[data-mode=link]'); if (b) b.click(); }, 350);
+    setTimeout(() => { setAddOpen(true); const b = $('.js-mode[data-mode=link]'); if (b) b.click(); }, 350);
     return;
   }
   const m = baseHash.match(/^#\/read\/(.+)$/);
@@ -108,6 +131,9 @@ async function route() {
   const changed = key !== current; current = key;
   for (const [k, v] of Object.entries(views)) v.hidden = k !== name;
   $('#homebar').hidden = name === 'reader';
+  const bnav = $('#bnav');
+  if (bnav) bnav.hidden = name === 'reader';
+  setAddOpen(false);
   document.body.dataset.view = name;
   paintNavActive();
   emit('route', { name, key, params, query: rawQuery });
