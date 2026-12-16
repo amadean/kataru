@@ -2,7 +2,7 @@
 //!
 //! Each one is the Rust twin of a `@given` test: same generators, same invariants.
 
-use lorelei_lib::core::{align, lang, segment};
+use kataru_lib::core::{align, lang, segment};
 use proptest::prelude::*;
 use proptest::string::string_regex;
 

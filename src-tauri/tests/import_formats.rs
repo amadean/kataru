@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use lorelei_lib::import::{
+use kataru_lib::import::{
     from_docx, from_epub, from_file, from_html, from_pdf, from_text, guess_gutenberg_meta, parse_opds, BlockKind,
     Doc, DocKind,
 };
@@ -223,7 +223,7 @@ fn tidy_web_dims_reference_lists() {
     let mut doc = from_html(&read("article.html"), "").expect("html");
     // from_html keeps everything; the web path is what dims the tail.
     assert!(doc.chapters.iter().any(|c| c.title == "References"));
-    lorelei_lib::import::tidy_web(&mut doc);
+    kataru_lib::import::tidy_web(&mut doc);
     let refs = doc.chapters.iter().find(|c| c.title == "References").expect("references chapter");
     assert!(refs.blocks.iter().all(|b| b.skip), "everything from a junk section heading on is dimmed");
     let body = doc.chapters.first().expect("first chapter");
@@ -277,7 +277,7 @@ proptest::proptest! {
 #[tokio::test]
 #[ignore = "live network: paulgraham.com"]
 async fn live_import_paulgraham_greatwork() {
-    let doc = lorelei_lib::import::from_url("https://www.paulgraham.com/greatwork.html")
+    let doc = kataru_lib::import::from_url("https://www.paulgraham.com/greatwork.html")
         .await
         .expect("import greatwork.html");
     let blocks = doc.block_count();
@@ -298,7 +298,7 @@ async fn live_import_paulgraham_greatwork() {
 #[tokio::test]
 #[ignore = "live network: gutenberg search + download"]
 async fn live_gutenberg_search_and_add() {
-    let page = lorelei_lib::import::gutenberg_discover("austen", 1).await.expect("search");
+    let page = kataru_lib::import::gutenberg_discover("austen", 1).await.expect("search");
     println!("live gutenberg search 'austen': {} items, next={}", page.items.len(), page.next);
     for item in page.items.iter().take(3) {
         println!("  {} — {} (gid {})", item.title, item.author, item.gid);
@@ -306,7 +306,7 @@ async fn live_gutenberg_search_and_add() {
     assert!(page.items.len() >= 10, "got {}", page.items.len());
 
     let gid = page.items.iter().find(|i| i.title.to_lowercase().contains("pride")).map(|i| i.gid).unwrap_or(page.items[0].gid);
-    let doc = lorelei_lib::import::gutenberg_add(gid).await.expect("download");
+    let doc = kataru_lib::import::gutenberg_add(gid).await.expect("download");
     println!(
         "live gutenberg add: gid={} title={:?} author={:?} chapters={} blocks={} cover={}",
         gid,

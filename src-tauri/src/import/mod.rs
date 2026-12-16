@@ -8,7 +8,7 @@
 //! here so the player never has to guess.
 //!
 //! ```no_run
-//! use lorelei_lib::import::{from_file, from_text};
+//! use kataru_lib::import::{from_file, from_text};
 //!
 //! let doc = from_text("Chapter I\n\nIt was a dark and stormy night.", "", "paste").unwrap();
 //! assert_eq!(doc.chapters.len(), 1);

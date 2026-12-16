@@ -2,11 +2,11 @@
 //! then joined byte-wise. The result is played through `ffprobe` to prove the duration is the
 //! sum of the segments.
 
-use lorelei_lib::core::engine::Engine;
-use lorelei_lib::core::fish::{FishClient, RetryPolicy};
-use lorelei_lib::core::jobs::Jobs;
-use lorelei_lib::core::segment::{build, Block, Chapter, Doc};
-use lorelei_lib::core::store::{DocMeta, Store};
+use kataru_lib::core::engine::Engine;
+use kataru_lib::core::fish::{FishClient, RetryPolicy};
+use kataru_lib::core::jobs::Jobs;
+use kataru_lib::core::segment::{build, Block, Chapter, Doc};
+use kataru_lib::core::store::{DocMeta, Store};
 use serde_json::json;
 use std::path::Path;
 use std::process::Command;

@@ -5,11 +5,11 @@
 //!
 //! It never prints the key.
 
-use lorelei_lib::core::align::coverage;
-use lorelei_lib::core::engine::{Engine, SegmentEntry};
-use lorelei_lib::core::fish::FishClient;
-use lorelei_lib::core::segment::{build, Block, Chapter, Doc};
-use lorelei_lib::core::store::{DocMeta, Store};
+use kataru_lib::core::align::coverage;
+use kataru_lib::core::engine::{Engine, SegmentEntry};
+use kataru_lib::core::fish::FishClient;
+use kataru_lib::core::segment::{build, Block, Chapter, Doc};
+use kataru_lib::core::store::{DocMeta, Store};
 use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;

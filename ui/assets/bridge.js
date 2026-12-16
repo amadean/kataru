@@ -30,7 +30,7 @@ const bridge = {
 };
 
 function invoke(cmd, args = {}) {
-  if (!inApp) return Promise.reject(new Error('Lorelei is not running inside the app.'));
+  if (!inApp) return Promise.reject(new Error('Kataru is not running inside the app.'));
   return internals.invoke(cmd, args);
 }
 
@@ -164,7 +164,7 @@ async function request(method, url, body, opts = {}) {
   try {
     res = await invoke('api', { method, path, query, body: payload, files });
   } catch (e) {
-    const err = new Error(typeof e === 'string' ? e : 'Lorelei is not reachable. Try again.');
+    const err = new Error(typeof e === 'string' ? e : 'Kataru is not reachable. Try again.');
     err.status = 0;
     throw err;
   }
@@ -186,16 +186,16 @@ async function hasKey() {
 
 function handleDeepLink(raw) {
   const urlStr = String(raw || '').trim();
-  if (!/^lorelei:\/\//i.test(urlStr)) return;
+  if (!/^(kataru|lorelei):\/\//i.test(urlStr)) return;
   let host = '';
   let params;
   try {
-    const parsed = new URL(urlStr.replace(/^lorelei:\/\//i, 'https://'));
+    const parsed = new URL(urlStr.replace(/^(kataru|lorelei):\/\//i, 'https://'));
     host = (parsed.hostname || '').toLowerCase();
     params = parsed.searchParams;
   } catch {
     const qAt = urlStr.indexOf('?');
-    host = urlStr.replace(/^lorelei:\/\//i, '').split(/[/?#]/)[0].toLowerCase();
+    host = urlStr.replace(/^(kataru|lorelei):\/\//i, '').split(/[/?#]/)[0].toLowerCase();
     params = new URLSearchParams(qAt >= 0 ? urlStr.slice(qAt + 1) : '');
   }
   if (host === 'add-repo' || host === 'add_repo' || host === 'repo') {
@@ -220,7 +220,7 @@ async function boot() {
   // network. The UI checks navigator.onLine before calling it (and before saving progress),
   // and WebKitGTK reports false on a headless box.
   try { Object.defineProperty(navigator, 'onLine', { get: () => true, configurable: true }); } catch { /* older engines */ }
-  if (info && typeof info.pending_url === 'string' && /^lorelei:\/\//i.test(info.pending_url.trim())) {
+  if (info && typeof info.pending_url === 'string' && /^(kataru|lorelei):\/\//i.test(info.pending_url.trim())) {
     handleDeepLink(info.pending_url);
   }
   hideWebOnly();

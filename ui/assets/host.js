@@ -48,7 +48,8 @@ export const host = {
     return (reg[slot] || []).filter((it) => { try { return !it.when || it.when(ctx); } catch { return false; } });
   },
 };
-window.Lorelei = host; // handy in devtools and for the Android shell
+window.Kataru = host;
+window.Lorelei = host; // backwards-compatible alias for devtools, selftest & Android shell
 
 // ---------- generic UI pieces ----------
 export function makeSheet(id, title, { small = false } = {}) {

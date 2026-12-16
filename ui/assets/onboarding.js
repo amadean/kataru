@@ -1,4 +1,4 @@
-// First run: the only setup Lorelei needs is a Fish Audio key.
+// First run: the only setup Kataru needs is a Fish Audio key.
 //
 // A calm full-screen card in the app's own shell (the same paper, ink and Gambetta
 // headline as the library), a password field with a Paste button, and a Start that really
@@ -17,7 +17,7 @@ const MESSAGES = {
   ok: 'That works. Setting up your library…',
   wrong_key: 'Fish did not accept that code. Copy it again from the Fish page and paste it here.',
   no_free: 'Fish’s free voices are not answering right now. Try again in a few minutes.',
-  network: 'Lorelei cannot reach the internet. Check your connection and try again.',
+  network: 'Kataru cannot reach the internet. Check your connection and try again.',
   empty: 'Paste the code from step 2 first.',
 };
 
@@ -43,8 +43,8 @@ function card({ replacing }) {
   const root = h('div', { class: 'ob', id: 'onboarding', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'obH' },
     h('div', { class: 'ob__card' },
       close,
-      h('p', { class: 'ob__mark', text: 'Lorelei' }),
-      h('h1', { class: 'ob__h', id: 'obH', text: replacing ? 'Change your Fish Audio code' : 'Lorelei reads your books aloud.' }),
+      h('p', { class: 'ob__mark', text: 'Kataru' }),
+      h('h1', { class: 'ob__h', id: 'obH', text: replacing ? 'Change your Fish Audio code' : 'Kataru reads your books aloud.' }),
       h('p', { class: 'ob__lead', text: 'The voices come from Fish Audio. It’s free: you only need your own code from them, once.' }),
       h('ol', { class: 'ob__steps' },
         step(1, 'Make a free Fish Audio account', 'Sign up with your email or Google. No card needed.', open),
@@ -52,7 +52,7 @@ function card({ replacing }) {
         step(3, 'Paste it here', '', h('div', { class: 'ob__field' }, input, paste))),
       go,
       status,
-      h('p', { class: 'small muted ob__privacy', text: 'Your code stays on this device. Lorelei only uses Fish’s free voices, so it never costs you anything.' })));
+      h('p', { class: 'small muted ob__privacy', text: 'Your code stays on this device. Kataru only uses Fish’s free voices, so it never costs you anything.' })));
 
   const setStatus = (text, kind = '') => {
     status.textContent = text || '';

@@ -129,7 +129,7 @@ impl SourceError {
     fn message(&self) -> String {
         match self {
             SourceError::Blocked { site, detail } => {
-                format!("{site} blocks this server ({detail}). Lorelei does not try to get around that.")
+                format!("{site} blocks this server ({detail}). Kataru does not try to get around that.")
             }
             SourceError::Failed(message) => message.clone(),
         }
@@ -271,7 +271,7 @@ fn blocked_json(key: &str, detail: &str) -> Value {
     json!({
         "blocked": true,
         "detail": detail,
-        "message": format!("{name} blocks this server ({detail}). Lorelei does not try to get around that."),
+        "message": format!("{name} blocks this server ({detail}). Kataru does not try to get around that."),
     })
 }
 

@@ -1,7 +1,7 @@
 #!/bin/bash
 set -u
 OUT=$1
-BIN=${LORELEI_BIN:-${CARGO_TARGET_DIR:-src-tauri/target}/release/lorelei}
+BIN=${KATARU_BIN:-${LORELEI_BIN:-${CARGO_TARGET_DIR:-src-tauri/target}/release/kataru}}
 export WEBKIT_DISABLE_COMPOSITING_MODE=1
 export WEBKIT_DISABLE_DMABUF_RENDERER=1
 export GDK_BACKEND=x11

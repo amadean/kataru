@@ -892,7 +892,7 @@ export default function init(host) {
     });
 
     sheet.body.replaceChildren(
-      h('p', { class: 'small muted', text: 'Confirm adding this third-party webnovel or OPDS catalog repository to Lorelei:' }),
+      h('p', { class: 'small muted', text: 'Confirm adding this third-party webnovel or OPDS catalog repository to Kataru:' }),
       h('p', { class: 'ext__row-title' },
         h('span', { text: hostLabel || 'Repository' }),
         h('span', { class: 'ext__badge', text: '1-tap link' })),
@@ -905,9 +905,9 @@ export default function init(host) {
   async function handleUrlPaste(rawUrl) {
     const url = String(rawUrl || '').trim();
     if (!url) return;
-    if (/^lorelei:\/\//i.test(url)) {
+    if (/^(kataru|lorelei):\/\//i.test(url)) {
       try {
-        const parsed = new URL(url.replace(/^lorelei:\/\//i, 'https://'));
+        const parsed = new URL(url.replace(/^(kataru|lorelei):\/\//i, 'https://'));
         const hName = (parsed.hostname || '').toLowerCase();
         if (hName === 'add-repo' || hName === 'add_repo' || hName === 'repo') {
           const target = (parsed.searchParams.get('url') || parsed.searchParams.get('repo') || '').trim();
@@ -1879,14 +1879,14 @@ export default function init(host) {
     });
     const goBtn = h('button', { class: 'key key--ink', type: 'submit', text: isHttpUrl(S.searchQ) ? 'Open link' : 'Search' });
     qInput.addEventListener('input', () => {
-      goBtn.textContent = isHttpUrl(qInput.value) || /^lorelei:\/\//i.test(qInput.value.trim()) ? 'Open link' : 'Search';
+      goBtn.textContent = isHttpUrl(qInput.value) || /^(kataru|lorelei):\/\//i.test(qInput.value.trim()) ? 'Open link' : 'Search';
     });
     const form = h('form', {
       class: 'ext__omni',
       onsubmit: (e) => {
         e.preventDefault();
         const val = qInput.value.trim();
-        if (isHttpUrl(val) || /^lorelei:\/\//i.test(val)) {
+        if (isHttpUrl(val) || /^(kataru|lorelei):\/\//i.test(val)) {
           qInput.value = '';
           goBtn.textContent = 'Search';
           handleUrlPaste(val);
@@ -2007,7 +2007,7 @@ export default function init(host) {
       return h('div', { class: 'ext' },
         h('div', { class: 'ext__callout' },
           h('h3', { class: 'h3', text: 'No webnovels started yet' }),
-          h('p', { class: 'small muted', text: 'Pick any novel in Browse or paste a link — Lorelei starts speaking in one tap and streams upcoming chapters automatically.' }),
+          h('p', { class: 'small muted', text: 'Pick any novel in Browse or paste a link — Kataru starts speaking in one tap and streams upcoming chapters automatically.' }),
           h('div', { class: 'ext__foot' },
             h('button', { class: 'key key--ink', type: 'button', text: 'Browse webnovels', onclick: () => { S.tab = 'browse'; paint(); runBrowse({ page: 1 }); } }),
             h('button', { class: 'key', type: 'button', text: 'Paste a novel link', onclick: openPasteLinkDialog }))));
@@ -2077,9 +2077,9 @@ export default function init(host) {
         h('div', { class: 'ext__row-acts' },
           r.kind !== 'opds' ? h('button', { class: 'key key--ink', type: 'button', text: 'Pick sources', onclick: () => openRepoCatalog(r) }) : null,
           h('button', {
-            class: 'key', type: 'button', title: 'Copy lorelei:// 1-tap install link',
+            class: 'key', type: 'button', title: 'Copy kataru:// 1-tap install link',
             onclick: async () => {
-              const link = `lorelei://add-repo?url=${encodeURIComponent(r.url)}`;
+              const link = `kataru://add-repo?url=${encodeURIComponent(r.url)}`;
               const ok = await copyText(link);
               toast(ok ? 'Copied 1-tap link to clipboard' : link);
             },

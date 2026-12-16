@@ -395,7 +395,7 @@ function mediaMeta() {
     : [{ src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' }, { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }];
   try {
     navigator.mediaSession.metadata = new MediaMetadata({ title: R.doc.title, artist,
-      album: R.chapters.length > 1 && R.chap >= 0 ? R.chapters[R.chap].title : 'Lorelei', artwork: art });
+      album: R.chapters.length > 1 && R.chap >= 0 ? R.chapters[R.chap].title : 'Kataru', artwork: art });
   } catch { /* unsupported */ }
   mediaPosition();
 }

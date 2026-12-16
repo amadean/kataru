@@ -53,7 +53,7 @@ async function req(method, url, body, opts = {}) {
   else if (body !== undefined) { init.headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(body); }
   let r;
   try { r = await fetch(url, init); }
-  catch (e) { if (e.name === 'AbortError') throw e; throw new Error('Lorelei is not reachable. Check the connection and try again.'); }
+  catch (e) { if (e.name === 'AbortError') throw e; throw new Error('Kataru is not reachable. Check the connection and try again.'); }
   const ct = r.headers.get('content-type') || '';
   const data = ct.includes('json') ? await r.json().catch(() => null) : await r.text().catch(() => null);
   if (!r.ok) { const e = new Error(errText(data, r)); e.status = r.status; e.data = data; throw e; }

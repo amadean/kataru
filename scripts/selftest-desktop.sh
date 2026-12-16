@@ -9,9 +9,9 @@
 # JSON report, and this script takes a screenshot at every stage.
 set -uo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-BIN=${1:-${CARGO_TARGET_DIR:-$HOME/.cache/lorelei-cargo-target}/debug/lorelei}
+BIN=${1:-${CARGO_TARGET_DIR:-$HOME/.cache/kataru-cargo-target}/debug/kataru}
 OUT=${2:-$ROOT/artifacts/selftest}
-DATA=$(mktemp -d /tmp/lorelei-selftest-XXXXXX)
+DATA=$(mktemp -d /tmp/kataru-selftest-XXXXXX)
 DISP=:97
 mkdir -p "$OUT"
 
@@ -45,8 +45,8 @@ env LORELEI_SELFTEST=1 \
     "$BIN" >"$OUT/app.log" 2>&1 &
 APP=$!
 
-STATUS="$DATA/app.lorelei.reader/selftest-status.json"
-winid() { DISPLAY=$DISP xwininfo -root -tree 2>/dev/null | awk '/"Lorelei"/{print $1; exit}'; }
+STATUS="$DATA/app.kataru.reader/selftest-status.json"
+winid() { DISPLAY=$DISP xwininfo -root -tree 2>/dev/null | awk '/"Kataru"/{print $1; exit}'; }
 shot() {
   local id; id=$(winid)
   if [ -n "${id:-}" ]; then DISPLAY=$DISP import -window "$id" "$OUT/$1.png" 2>/dev/null || echo "  (screenshot $1 failed)"
@@ -76,7 +76,7 @@ sleep 2
 kill "$APP" 2>/dev/null
 wait "$APP" 2>/dev/null
 
-REPORT="$DATA/app.lorelei.reader/selftest-report.json"
+REPORT="$DATA/app.kataru.reader/selftest-report.json"
 [ -f "$REPORT" ] || REPORT="$OUT/selftest-report.json"
 if [ -f "$REPORT" ]; then
   cp "$REPORT" "$OUT/selftest-report.json"

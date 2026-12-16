@@ -9,7 +9,7 @@
 
 use std::path::{Path, PathBuf};
 
-use lorelei_lib::import::{from_docx, from_epub, from_html, from_pdf, from_text, Block, Doc};
+use kataru_lib::import::{from_docx, from_epub, from_html, from_pdf, from_text, Block, Doc};
 use serde::Deserialize;
 
 fn fixture(name: &str) -> PathBuf {

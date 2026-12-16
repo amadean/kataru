@@ -388,7 +388,7 @@ fn markdown_doc(meta: &Value, chapters: &Chapters, rows: &[Note]) -> String {
         lines.push(format!("by {author}"));
     }
     lines.push(format!(
-        "{} highlight{} · exported from Lorelei · {}",
+        "{} highlight{} · exported from Kataru · {}",
         rows.len(),
         if rows.len() == 1 { "" } else { "s" },
         day(crate::store::now())
@@ -468,7 +468,7 @@ fn export_all(kit: &Kit, q: &str) -> Reply {
         return Reply::err(404, "There are no highlights to export yet.");
     }
     let mut parts: Vec<String> = vec![
-        "# Lorelei notebook".to_string(),
+        "# Kataru notebook".to_string(),
         String::new(),
         format!("Exported {}", day(crate::store::now())),
         String::new(),
@@ -510,7 +510,7 @@ fn export_all(kit: &Kit, q: &str) -> Reply {
         }
     }
     let text = format!("{}\n", parts.join("\n").trim_end());
-    write_export(kit, "lorelei-notebook.md", &text)
+    write_export(kit, "kataru-notebook.md", &text)
 }
 
 fn create(kit: &Kit, body: &Value) -> Reply {
@@ -934,9 +934,9 @@ The geometry of four dimensions had interested him deeply.";
         call(&kit, "POST", "notes", json!({"doc": b, "para": pb, "start": 0, "end": 10, "note": "beta"})).await;
         let (status, out) = call(&kit, "GET", "notes/export.md", json!(null)).await;
         assert_eq!(status, 200);
-        assert_eq!(out["filename"], "lorelei-notebook.md");
-        let md = std::fs::read_to_string(kit.feature_dir("notes").join("lorelei-notebook.md")).unwrap();
-        assert!(md.starts_with("# Lorelei notebook"), "{md}");
+        assert_eq!(out["filename"], "kataru-notebook.md");
+        let md = std::fs::read_to_string(kit.feature_dir("notes").join("kataru-notebook.md")).unwrap();
+        assert!(md.starts_with("# Kataru notebook"), "{md}");
         for needle in ["First Book", "Second Book", "alpha", "beta"] {
             assert!(md.contains(needle), "{needle} missing from {md}");
         }

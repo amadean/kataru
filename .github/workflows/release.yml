@@ -1,4 +1,4 @@
-# Builds Lorelei for every platform and attaches the installers to a GitHub Release.
+# Builds Kataru for every platform and attaches the installers to a GitHub Release.
 #
 # Make a release: bump "version" in src-tauri/tauri.conf.json, commit, then
 #   git tag v0.9.0 && git push origin v0.9.0
@@ -37,7 +37,7 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', steps.version.outputs.version) }}
-          name: Lorelei ${{ steps.version.outputs.version }}
+          name: Kataru ${{ steps.version.outputs.version }}
           draft: true
           body_path: docs/RELEASE_NOTES.md
 
@@ -122,16 +122,16 @@ jobs:
           KEY_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
           if [ -n "$KEY_B64" ]; then
-            echo "$KEY_B64" | base64 -d > "$RUNNER_TEMP/lorelei.keystore"
-            echo "LORELEI_KEYSTORE=$RUNNER_TEMP/lorelei.keystore" >> "$GITHUB_ENV"
+            echo "$KEY_B64" | base64 -d > "$RUNNER_TEMP/kataru.keystore"
+            echo "KATARU_KEYSTORE=$RUNNER_TEMP/kataru.keystore" >> "$GITHUB_ENV"
           else
             echo "::warning::ANDROID_KEYSTORE_BASE64 is not set: the APK will be unsigned and will not install."
           fi
       - name: Build APKs (one per phone type)
         env:
           NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
-          LORELEI_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
-          LORELEI_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KATARU_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          KATARU_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: pnpm tauri android build --apk --split-per-abi --target aarch64 --target armv7
       - name: Name and upload
         env:
@@ -141,6 +141,6 @@ jobs:
         run: |
           out=src-tauri/gen/android/app/build/outputs/apk
           mkdir -p dist
-          cp "$out/arm64/release/"*.apk "dist/Lorelei_${VERSION}_android-arm64.apk"
-          cp "$out/arm/release/"*.apk "dist/Lorelei_${VERSION}_android-armv7.apk"
+          cp "$out/arm64/release/"*.apk "dist/Kataru_${VERSION}_android-arm64.apk"
+          cp "$out/arm/release/"*.apk "dist/Kataru_${VERSION}_android-armv7.apk"
           gh release upload "$TAG" dist/*.apk --clobber
