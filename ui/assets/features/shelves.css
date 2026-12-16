@@ -1,90 +1,105 @@
-/* Shelves: the block above the library, its filtered list, and the Listening page.
-   Colours only through the shell's variables so both themes work. */
+/* Shelves: filter pills, collections, filtered grid/list parity, and the Listening stats page.
+   Uses crisp 1px hairlines and shared radius tokens so every surface theme stays cohesive. */
 
-/* The block spans the library grid instead of falling below it. */
-.view--library:has(#featLibrary .sh){
-  grid-template-areas:"feat feat" "resume shelf" "import shelf";
-  grid-template-rows:auto auto 1fr;
-}
-.view--library:has(#featLibrary .sh) #featLibrary{grid-area:feat;min-width:0}
-.view--library.is-sh-filtering:has(#featLibrary .sh){grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr;
-  grid-template-areas:"feat" "shelf"}
 .view--library.is-sh-filtering .resume,
 .view--library.is-sh-filtering .import,
 .view--library.is-sh-filtering #empty,
 .view--library.is-sh-filtering #stack{display:none}
-.view--library.is-sh-filtering .shelf{max-width:860px}
+.view--library.is-sh-filtering .shelf{max-width:none;width:100%}
 
 .sh{display:grid;gap:10px;min-width:0}
-.sh__search{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.sh__q{flex:1 1 240px;min-width:0}
-.sh__pick{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.sh__search{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sh__q{flex:1 1 240px;min-width:0;min-height:40px}
+.sh__tools{display:flex;align-items:center;gap:8px;flex:none}
+.sh__pick{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.sh__pick-l{font-weight:500}
 .sh__select{position:relative;display:inline-flex;min-width:0}
-.sh__sel{appearance:none;-webkit-appearance:none;min-height:44px;max-width:100%;padding:0 34px 0 14px;
-  border:0;border-radius:12px;background:var(--raised);color:var(--ink);cursor:pointer;font-size:var(--t-s);
-  box-shadow:inset 0 1px 0 var(--hi),0 1px 1px var(--sd1),0 4px 12px -4px var(--sd2)}
-.sh__select::after{content:"";position:absolute;right:13px;top:50%;margin-top:-2px;pointer-events:none;
+.sh__sel{appearance:none;-webkit-appearance:none;min-height:36px;max-width:100%;padding:0 30px 0 12px;
+  border:1px solid var(--line);border-radius:var(--r-md,10px);background:var(--raised);color:var(--ink);
+  cursor:pointer;font-size:var(--t-s);font-weight:500;box-shadow:none;
+  transition:border-color .18s var(--ease),background .18s var(--ease)}
+.sh__sel:hover{background:var(--slip);border-color:color-mix(in srgb,var(--ink) 22%,var(--line))}
+.sh__sel:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.sh__select::after{content:"";position:absolute;right:11px;top:50%;margin-top:-2px;pointer-events:none;
   border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--ink-2)}
 
-.sh__row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.sh__chips{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.sh__row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.sh__chips{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
 .sh__row .sh__chips{flex:1 1 auto}
-.sh__row > .key{margin-left:auto}
-.sh__chips--cols .sh__manage{margin-left:2px;flex:none}
-.sh-chip{background:var(--raised)}
-.sh-chip .sh-n{margin-left:6px;font-size:var(--t-s);color:var(--ink-2);font-variant-numeric:tabular-nums}
-.sh-chip[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
-.sh-chip[aria-pressed=true] .sh-n{color:inherit;opacity:.72}
-[data-theme=dark] .sh-chip[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
-.sh-chip--new{color:var(--ink-2)}
+.sh__chips--cols .sh__manage{margin-left:2px;flex:none;width:36px;min-height:36px;border-radius:var(--r-md,10px)}
+
+.sh-chip{min-height:36px;padding:0 12px;background:var(--raised);border:1px solid var(--line);
+  border-radius:var(--r-md,10px);box-shadow:none}
+.sh-pill{border-radius:var(--r-pill,999px);padding:0 13px}
+.sh-chip:hover{background:var(--slip);border-color:color-mix(in srgb,var(--ink) 22%,var(--line))}
+.sh-chip .sh-n{margin-left:6px;font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.sh-chip[aria-pressed=true]{background:var(--accent);color:var(--on-accent);border-color:var(--accent);box-shadow:none}
+.sh-chip[aria-pressed=true]:hover{background:var(--accent);border-color:var(--accent);filter:brightness(1.06)}
+.sh-chip[aria-pressed=true] .sh-n{color:inherit;opacity:.8}
+[data-polarity=dark] .sh-chip[aria-pressed=true],
+[data-theme=dark] .sh-chip[aria-pressed=true],
+[data-theme=dusk] .sh-chip[aria-pressed=true],
+[data-theme=oled] .sh-chip[aria-pressed=true]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.sh-chip--new{color:var(--ink-2);border-style:dashed}
+.sh-chip--new:hover{color:var(--ink);border-style:solid}
 .sh-chip--col span:first-child{overflow:hidden;text-overflow:ellipsis;max-width:180px;white-space:nowrap}
 
-.sh__bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:16px;
-  background:var(--paper-2);box-shadow:inset 0 0 0 1px var(--line)}
+.sh__bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;
+  border-radius:var(--r-lg,14px);background:var(--slip);border:1px solid var(--line);box-shadow:var(--shadow-sm,none)}
 .sh__bar .small{color:var(--ink-2);margin-right:4px}
 .sh__bar b{color:var(--ink)}
 .sh-danger{color:var(--err)}
 
-/* our filtered list reuses the core slip markup, so it sits exactly where the stack was */
+/* Filtered list mirrors #stack seamlessly in both Grid and List views */
 .sh__list{position:relative}
-.sh-empty{padding:26px;border-radius:20px;background:var(--slip);display:flex;flex-direction:column;
-  align-items:flex-start;gap:12px;box-shadow:inset 0 1px 0 var(--hi),0 1px 2px var(--sd1),0 18px 30px -20px var(--sd1)}
-.sh-tag{white-space:nowrap;font-size:var(--t-s);color:var(--ink-2)}
+#library[data-lib-view="grid"] #shList{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:18px 16px;align-items:start}
+#library[data-lib-view="list"] #shList{display:flex;flex-direction:column;gap:8px}
+#library[data-lib-view="grid"] #shList .sh-empty{grid-column:1 / -1}
+.sh-empty{padding:24px;border-radius:var(--r-lg,14px);background:var(--slip);border:1px solid var(--line);
+  display:flex;flex-direction:column;align-items:flex-start;gap:12px;box-shadow:var(--shadow-sm,none)}
+.sh-tag{white-space:nowrap;font-size:12px;font-weight:500;color:var(--ink-2);
+  padding:2px 8px;border-radius:var(--r-pill,999px);background:var(--paper-2);border:1px solid var(--line)}
 
-/* multi-select */
-.sh-slip--pick{grid-template-columns:auto 64px minmax(0,1fr) auto}
-.sh-slip--pick .slip__btn{left:46px}
-.sh-check{width:22px;height:22px;margin:0;justify-self:center;accent-color:var(--accent);position:relative;z-index:2}
-.sh-slip.is-picked{box-shadow:inset 0 0 0 2px var(--accent),0 1px 1px var(--sd1),0 8px 18px -10px var(--sd1)}
+/* multi-select (List vs Grid) */
+#library:not([data-lib-view="grid"]) .sh-slip--pick{grid-template-columns:auto 56px minmax(0,1fr) auto}
+#library:not([data-lib-view="grid"]) .sh-slip--pick .slip__btn{left:46px}
+#library[data-lib-view="grid"] #shList .sh-slip--pick{display:flex;flex-direction:column;align-items:stretch}
+#library[data-lib-view="grid"] #shList .sh-slip--pick .sh-check{position:absolute;top:14px;left:14px;z-index:5}
+#library[data-lib-view="grid"] #shList .sh-slip--pick .slip__btn{left:0}
+.sh-check{width:20px;height:20px;margin:0;justify-self:center;accent-color:var(--accent);position:relative;z-index:2;cursor:pointer}
+.sh-slip.is-picked{border-color:var(--accent);box-shadow:0 0 0 1.5px var(--accent)}
 
 .sh-note{margin-top:14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 
 /* sheets */
 .sh__new{display:flex;gap:10px;align-items:stretch}
-.sh__new .well{flex:1;min-width:0;min-height:48px}
-.sh__new .key{min-height:48px}
+.sh__new .well{flex:1;min-width:0;min-height:44px}
+.sh__new .key{min-height:44px}
 .sh-crows{display:flex;flex-direction:column;gap:8px}
 .sh-crow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:stretch}
-.sh-crow .well{min-height:44px}
-.sh-crow .key{width:44px;min-height:44px;padding:0}
+.sh-crow .well{min-height:42px}
+.sh-crow .key{width:42px;min-height:42px;padding:0}
 
-/* ---------- Listening page ---------- */
-.sh-stats{display:flex;flex-direction:column;gap:4px;max-width:840px;min-width:0}
+/* ---------- Listening stats page ---------- */
+.sh-stats{display:flex;flex-direction:column;gap:4px;max-width:860px;min-width:0}
 .sh-lede{margin:2px 0 0}
-.sh-figures{display:flex;flex-wrap:wrap;gap:26px 56px;margin:26px 0 10px}
-.sh-fig b{display:block;font:500 34px/1.08 var(--f-title);letter-spacing:-.01em}
+.sh-figures{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:20px 0 10px}
+.sh-fig{padding:16px 18px;border-radius:var(--r-lg,14px);background:var(--slip);border:1px solid var(--line)}
+.sh-fig b{display:block;font:500 30px/1.1 var(--f-title);letter-spacing:-.01em}
 .sh-fig span{display:block;margin-top:6px}
 .sh-chart{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;align-items:end;
-  margin:12px 0 6px;padding-top:6px}
-.sh-col{display:grid;grid-template-rows:auto 150px auto;gap:8px;justify-items:center;min-width:0}
+  margin:12px 0 6px;padding:16px 14px 12px;border-radius:var(--r-lg,14px);background:var(--slip);border:1px solid var(--line)}
+.sh-col{display:grid;grid-template-rows:auto 144px auto;gap:8px;justify-items:center;min-width:0}
 .sh-val{color:var(--ink-2);white-space:nowrap;font-size:11px;line-height:1.2}
-.sh-track{width:100%;max-width:46px;height:150px;display:flex;align-items:flex-end;justify-content:center;
+.sh-track{width:100%;max-width:44px;height:144px;display:flex;align-items:flex-end;justify-content:center;
   background:none;border-bottom:1px solid var(--line);overflow:visible}
-.sh-track i{display:block;width:100%;max-width:46px;background:var(--accent);border-radius:8px 8px 0 0;
-  transition:height .6s var(--ease)}
+.sh-track i{display:block;width:100%;max-width:44px;background:var(--accent);
+  border-radius:var(--r-xs,6px) var(--r-xs,6px) 0 0;transition:height .55s var(--ease)}
 .sh-day{color:var(--ink-2)}
 .sh-col.is-today .sh-day{color:var(--ink);font-weight:600}
-.sh-list{display:flex;flex-direction:column;margin:6px 0 0}
+.sh-list{display:flex;flex-direction:column;margin:6px 0 0;padding:0 16px;
+  border-radius:var(--r-lg,14px);background:var(--slip);border:1px solid var(--line)}
 .sh-list li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:16px;align-items:baseline;
   padding:12px 0;border-bottom:1px solid var(--line)}
 .sh-list li:last-child{border-bottom:0}
@@ -92,23 +107,23 @@
 .sh-list__v{white-space:nowrap;font-variant-numeric:tabular-nums}
 
 @media (max-width:860px){
-  .view--library:has(#featLibrary .sh){
-    grid-template-columns:minmax(0,1fr);
-    grid-template-areas:"feat" "resume" "shelf" "import";
-    grid-template-rows:auto auto auto 1fr;
-  }
-  .view--library.is-sh-filtering:has(#featLibrary .sh){grid-template-areas:"feat" "shelf";grid-template-rows:auto 1fr}
   .sh__q{flex:1 1 100%}
-  .sh__pick{flex:1 1 0;justify-content:space-between}
+  .sh__tools{width:100%;justify-content:space-between}
+  .sh__pick{flex:1 1 auto}
   .sh__select{flex:1}
   .sh__sel{width:100%}
-  .sh-slip--pick{grid-template-columns:auto 52px minmax(0,1fr) auto;gap:10px}
-  .sh-slip--pick .slip__btn{left:38px}
-  .sh-figures{gap:20px 34px}
-  .sh-fig b{font-size:28px}
-  .sh-col{grid-template-rows:auto 120px auto}
-  .sh-track{height:120px}
-  .sh-chart{gap:6px}
+  .sh__chips--pills{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:none;overscroll-behavior-x:contain}
+  .sh__chips--pills::-webkit-scrollbar{display:none}
+  .sh-pill{flex:none}
+  #library[data-lib-view="grid"] #shList{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  #library:not([data-lib-view="grid"]) .sh-slip--pick{grid-template-columns:auto 52px minmax(0,1fr) auto;gap:10px}
+  #library:not([data-lib-view="grid"]) .sh-slip--pick .slip__btn{left:38px}
+  .sh-figures{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .sh-fig{padding:14px}
+  .sh-fig b{font-size:24px}
+  .sh-col{grid-template-rows:auto 116px auto}
+  .sh-track{height:116px}
+  .sh-chart{gap:6px;padding:12px 10px 10px}
   .sh-val{font-size:10px}
   .sh-list li{gap:10px}
   .sh-chip--col span:first-child{max-width:120px}

@@ -14,7 +14,9 @@
 //!     batches, appending seamlessly via `Store::update_doc_body` without interrupting play).
 //!   * TTS-first webnovel cleaner (strips translator/Patreon/watermark clutter and optionally
 //!     marks LitRPG stat-box blocks `skip = true` so TTS glides past them).
-//!   * TOC update sync with optional auto-enqueue into Lorelei's `Up next` queue.
+//!   * Optional per-novel on-the-fly chapter translation (Private WTR-Lab mode) via `translate`.
+//!   * TOC update sync with unread `new_chapters` tracking & optional auto-enqueue.
+//!   * Batch offline pre-voicing (`/prevoice`) caching segment audio locally in SQLite.
 //!   * Cross-source novel migration preserving progress, bookmarks, notes and voice cast.
 //!   * Per-host session cookies for login- or challenge-gated sites.
 
@@ -90,7 +92,7 @@ create table if not exists extensions_cookies (
 ";
 
 const INITIAL_CHAPTERS: usize = 5;
-const MAX_BATCH_CHAPTERS: usize = 30;
+const MAX_BATCH_CHAPTERS: usize = 50;
 const MAX_PLUGIN_JS_BYTES: usize = 2 * 1024 * 1024;
 const MAX_COVER_BYTES: usize = 4 * 1024 * 1024;
 const CHAPTER_PAUSE: Duration = Duration::from_millis(450);
@@ -1649,9 +1651,89 @@ fn enqueue_doc_in_up_next(kit: &Kit, doc_id: &str) {
     }
 }
 
-fn sync_doc_extra(
+fn get_translate_lang(kit: &Kit, doc_id: &str) -> String {
+    kit.kv_get("extensions", &format!("tr:{doc_id}"))
+        .and_then(|v| v.as_str().map(str::to_string))
+        .unwrap_or_default()
+}
+
+fn set_translate_lang(kit: &Kit, doc_id: &str, code: &str) {
+    let _ = kit.kv_set("extensions", &format!("tr:{doc_id}"), &json!(code));
+}
+
+fn parse_translate_lang(raw: &str) -> Result<String, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("off") || trimmed.eq_ignore_ascii_case("none") {
+        return Ok(String::new());
+    }
+    let (code, _) = crate::plugins::translate::resolve_lang_code(trimmed)?;
+    Ok(code)
+}
+
+fn get_new_chapters(kit: &Kit, doc_id: &str) -> usize {
+    kit.kv_get("extensions", &format!("new:{doc_id}"))
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0) as usize
+}
+
+fn set_new_chapters(kit: &Kit, doc_id: &str, count: usize) {
+    let _ = kit.kv_set("extensions", &format!("new:{doc_id}"), &json!(count));
+}
+
+/// Optional on-the-fly chapter translation (Private WTR-Lab mode).
+/// Early-returns untouched when disabled or when no AI model is configured, and falls back
+/// gracefully to the original chapter on any translation error so playback never stalls.
+async fn maybe_translate_chapter(
     kit: &Kit,
-    doc_id: &str,
+    title: String,
+    mut blocks: Vec<Block>,
+    target_lang: &str,
+) -> (String, Vec<Block>) {
+    let code = target_lang.trim();
+    if code.is_empty() || !kit.has_llm() {
+        return (title, blocks);
+    }
+    let Ok((_, lang_name)) = crate::plugins::translate::resolve_lang_code(code) else {
+        return (title, blocks);
+    };
+    let mut title = title;
+    let mut items: Vec<String> = Vec::new();
+    let has_title = !title.trim().is_empty();
+    if has_title {
+        items.push(title.clone());
+    }
+    let mut block_indices: Vec<usize> = Vec::new();
+    for (idx, b) in blocks.iter().enumerate() {
+        if !b.skip && !b.text.trim().is_empty() {
+            items.push(b.text.clone());
+            block_indices.push(idx);
+        }
+    }
+    if items.is_empty() {
+        return (title, blocks);
+    }
+    let expected = items.len();
+    match crate::plugins::translate::translate_strings(kit, items, &lang_name).await {
+        Ok(translated) if translated.len() == expected => {
+            let mut it = translated.into_iter();
+            if has_title {
+                if let Some(t) = it.next() {
+                    title = t;
+                }
+            }
+            for idx in block_indices {
+                if let Some(t) = it.next() {
+                    blocks[idx].text = t;
+                }
+            }
+            (title, blocks)
+        }
+        _ => (title, blocks),
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn initial_doc_extra(
     source_id: &str,
     novel_url: &str,
     loaded: usize,
@@ -1659,7 +1741,8 @@ fn sync_doc_extra(
     strip_tl: bool,
     strip_stats: bool,
     auto_queue: bool,
-) {
+    translate_lang: &str,
+) -> Value {
     let mut m = Map::new();
     m.insert(
         "extensions".into(),
@@ -1671,8 +1754,48 @@ fn sync_doc_extra(
             "tts_strip_tl": strip_tl,
             "tts_strip_stats": strip_stats,
             "auto_queue": auto_queue,
+            "translate_lang": translate_lang,
+            "new_chapters": 0,
         }),
     );
+    if !translate_lang.is_empty() {
+        m.insert("lang".into(), json!(translate_lang));
+    }
+    Value::Object(m)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn sync_doc_extra(
+    kit: &Kit,
+    doc_id: &str,
+    source_id: &str,
+    novel_url: &str,
+    loaded: usize,
+    total: usize,
+    strip_tl: bool,
+    strip_stats: bool,
+    auto_queue: bool,
+) {
+    let translate_lang = get_translate_lang(kit, doc_id);
+    let new_chapters = get_new_chapters(kit, doc_id);
+    let mut m = Map::new();
+    m.insert(
+        "extensions".into(),
+        json!({
+            "source_id": source_id,
+            "novel_url": novel_url,
+            "loaded": loaded,
+            "total": total,
+            "tts_strip_tl": strip_tl,
+            "tts_strip_stats": strip_stats,
+            "auto_queue": auto_queue,
+            "translate_lang": translate_lang,
+            "new_chapters": new_chapters,
+        }),
+    );
+    if !translate_lang.is_empty() {
+        m.insert("lang".into(), json!(translate_lang));
+    }
     let _ = kit.set_doc_extra(doc_id, m);
 }
 
@@ -1706,13 +1829,15 @@ fn handle<'a>(kit: &'a Kit, req: Request<'a>) -> BoxFuture<'a, Reply> {
             ("POST", ["proxy"]) => proxy_request(kit, &req).await,
             ("GET", ["cover"]) => cached_cover(kit, &req).await,
 
-            // Webnovels (library, lazy load-more, sync, migrate, settings)
+            // Webnovels (library, lazy load-more, sync, seen, prevoice, migrate, settings)
             ("GET", ["novels"]) => list_novels(kit),
             ("POST", ["novels", "add"]) => add_novel(kit, &req).await,
             ("GET", ["novels", doc_id]) => get_novel(kit, doc_id),
             ("PATCH", ["novels", doc_id]) => patch_novel(kit, doc_id, &req),
             ("POST", ["novels", doc_id, "load-more"]) => load_more_chapters(kit, doc_id, &req).await,
             ("POST", ["novels", doc_id, "sync"]) => sync_novel(kit, doc_id, &req).await,
+            ("POST", ["novels", doc_id, "seen"]) => mark_novel_seen(kit, doc_id),
+            ("POST", ["novels", doc_id, "prevoice"]) => prevoice_novel(kit, doc_id, &req),
             ("POST", ["novels", doc_id, "migrate"]) => migrate_novel(kit, doc_id, &req).await,
 
             // Cookies
@@ -2674,7 +2799,7 @@ async fn cached_cover(kit: &Kit, req: &Request<'_>) -> Reply {
 
 fn list_novels(kit: &Kit) -> Reply {
     let names: HashMap<String, String> = all_sources(kit).into_iter().map(|s| (s.id, s.name)).collect();
-    let rows = match kit.with_db(|c| {
+    let mut rows = match kit.with_db(|c| {
         let mut st = c.prepare(
             "select n.doc_id, n.source_id, n.novel_url, n.title, n.author, n.cover, n.status, \
                     n.loaded_count, n.total_count, n.tts_strip_tl, n.tts_strip_stats, n.auto_queue, n.last_checked, n.updated \
@@ -2710,6 +2835,17 @@ fn list_novels(kit: &Kit) -> Reply {
         Ok(v) => v,
         Err(e) => return Reply::err(500, e),
     };
+    for row in &mut rows {
+        let doc_id = row.get("doc_id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        if !doc_id.is_empty() {
+            let tl = get_translate_lang(kit, &doc_id);
+            let new_ch = get_new_chapters(kit, &doc_id);
+            if let Some(obj) = row.as_object_mut() {
+                obj.insert("translate_lang".into(), json!(tl));
+                obj.insert("new_chapters".into(), json!(new_ch));
+            }
+        }
+    }
     Reply::ok(json!({ "novels": rows }))
 }
 
@@ -2748,12 +2884,34 @@ fn get_novel(kit: &Kit, doc_id: &str) -> Reply {
         Err(e) => return Reply::err(500, e),
     };
     match row {
-        Some(v) => Reply::ok(v),
+        Some(mut v) => {
+            let tl = get_translate_lang(kit, doc_id);
+            let new_ch = get_new_chapters(kit, doc_id);
+            if let Some(obj) = v.as_object_mut() {
+                obj.insert("translate_lang".into(), json!(tl));
+                obj.insert("new_chapters".into(), json!(new_ch));
+            }
+            Reply::ok(v)
+        }
         None => Reply::err(404, "That document is not linked to an extension novel."),
     }
 }
 
 fn patch_novel(kit: &Kit, doc_id: &str, req: &Request<'_>) -> Reply {
+    let mut updated_translate_lang: Option<String> = None;
+    if let Some(v) = req.body.get("translate_lang") {
+        let raw = if v.is_null() {
+            ""
+        } else if let Some(s) = v.as_str() {
+            s
+        } else {
+            return Reply::err(400, "translate_lang must be a language code string.");
+        };
+        match parse_translate_lang(raw) {
+            Ok(code) => updated_translate_lang = Some(code),
+            Err(e) => return Reply::err(400, e),
+        }
+    }
     let current = match kit.with_db(|c| {
         c.query_row(
             "select source_id, novel_url, loaded_count, total_count, tts_strip_tl, tts_strip_stats, auto_queue \
@@ -2803,6 +2961,9 @@ fn patch_novel(kit: &Kit, doc_id: &str, req: &Request<'_>) -> Reply {
     }) {
         return Reply::err(500, e);
     }
+    if let Some(code) = updated_translate_lang {
+        set_translate_lang(kit, doc_id, &code);
+    }
     sync_doc_extra(kit, doc_id, &sid, &url, loaded, total, strip_tl, strip_stats, auto_queue);
     get_novel(kit, doc_id)
 }
@@ -2850,6 +3011,10 @@ async fn add_novel(kit: &Kit, req: &Request<'_>) -> Reply {
     let strip_tl = req.body.get("tts_strip_tl").and_then(|v| v.as_bool()).unwrap_or(true);
     let strip_stats = req.body.get("tts_strip_stats").and_then(|v| v.as_bool()).unwrap_or(false);
     let auto_queue = req.body.get("auto_queue").and_then(|v| v.as_bool()).unwrap_or(true);
+    let translate_lang = match parse_translate_lang(&req.str("translate_lang")) {
+        Ok(code) => code,
+        Err(e) => return Reply::err(400, e),
+    };
     let fast = req.body.get("fast").and_then(|v| v.as_bool()).unwrap_or(false);
     let start_index = req.body.get("start_index").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
     let initial = req
@@ -2953,6 +3118,7 @@ async fn add_novel(kit: &Kit, req: &Request<'_>) -> Reply {
             if blocks.is_empty() {
                 continue;
             }
+            let (ctitle, blocks) = maybe_translate_chapter(kit, ctitle, blocks, &translate_lang).await;
             let chap_idx = doc_chapters.len();
             let mut ch_blocks = Vec::with_capacity(blocks.len() + 1);
             ch_blocks.push(Block::h(ctitle.clone()));
@@ -2975,22 +3141,24 @@ async fn add_novel(kit: &Kit, req: &Request<'_>) -> Reply {
         }
         let loaded_count = toc.iter().filter(|c| c.loaded).count();
         let total_count = toc.len().max(loaded_count);
-        let extra = json!({
-            "extensions": {
-                "source_id": source_id,
-                "novel_url": novel_url,
-                "loaded": loaded_count,
-                "total": total_count,
-                "tts_strip_tl": strip_tl,
-                "tts_strip_stats": strip_stats,
-                "auto_queue": auto_queue,
-            }
-        });
+        let extra = initial_doc_extra(
+            &source_id,
+            &novel_url,
+            loaded_count,
+            total_count,
+            strip_tl,
+            strip_stats,
+            auto_queue,
+            &translate_lang,
+        );
         let row = match kit.save_new_doc(&doc, Some(extra)) {
             Ok(r) => r,
             Err(e) => return Reply::err(500, e),
         };
         let doc_id = row.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        if !translate_lang.is_empty() {
+            set_translate_lang(kit, &doc_id, &translate_lang);
+        }
         let ts = crate::store::now();
         let _ = kit.with_db(|c| {
             c.execute(
@@ -3073,6 +3241,7 @@ async fn add_novel(kit: &Kit, req: &Request<'_>) -> Reply {
             Ok(_) => return Reply::err(422, "Could not extract readable text from that chapter."),
             Err(e) => return Reply::err(422, e),
         };
+        let (ctitle, blocks) = maybe_translate_chapter(kit, ctitle, blocks, &translate_lang).await;
         let mut ch_blocks = Vec::with_capacity(blocks.len() + 1);
         ch_blocks.push(Block::h(ctitle.clone()));
         ch_blocks.extend(blocks);
@@ -3089,22 +3258,24 @@ async fn add_novel(kit: &Kit, req: &Request<'_>) -> Reply {
         }
         let loaded_count = 1usize;
         let total_count = detail.chapters.len();
-        let extra = json!({
-            "extensions": {
-                "source_id": source_id,
-                "novel_url": detail.url,
-                "loaded": loaded_count,
-                "total": total_count,
-                "tts_strip_tl": strip_tl,
-                "tts_strip_stats": strip_stats,
-                "auto_queue": auto_queue,
-            }
-        });
+        let extra = initial_doc_extra(
+            &source_id,
+            &detail.url,
+            loaded_count,
+            total_count,
+            strip_tl,
+            strip_stats,
+            auto_queue,
+            &translate_lang,
+        );
         let row = match kit.save_new_doc(&doc, Some(extra)) {
             Ok(r) => r,
             Err(e) => return Reply::err(500, e),
         };
         let doc_id = row.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        if !translate_lang.is_empty() {
+            set_translate_lang(kit, &doc_id, &translate_lang);
+        }
         let ts = crate::store::now();
         if let Err(e) = kit.with_db(|c| {
             c.execute(
@@ -3171,6 +3342,7 @@ async fn add_novel(kit: &Kit, req: &Request<'_>) -> Reply {
             };
             if let Ok((ctitle, blocks)) = parse_json_chapter_html(&c_res.text(), &ch_title, &spec.chapter, strip_tl, strip_stats) {
                 if !blocks.is_empty() {
+                    let (ctitle, blocks) = maybe_translate_chapter(&kit2, ctitle, blocks, &translate_lang).await;
                     let chap_idx = doc_chapters.len();
                     let mut ch_blocks = Vec::with_capacity(blocks.len() + 1);
                     ch_blocks.push(Block::h(ctitle.clone()));
@@ -3194,19 +3366,21 @@ async fn add_novel(kit: &Kit, req: &Request<'_>) -> Reply {
         }
         let loaded_count = detail.chapters.iter().filter(|c| c.loaded).count();
         let total_count = detail.chapters.len();
-        let extra = json!({
-            "extensions": {
-                "source_id": source_id,
-                "novel_url": detail.url,
-                "loaded": loaded_count,
-                "total": total_count,
-                "tts_strip_tl": strip_tl,
-                "tts_strip_stats": strip_stats,
-                "auto_queue": auto_queue,
-            }
-        });
+        let extra = initial_doc_extra(
+            &source_id,
+            &detail.url,
+            loaded_count,
+            total_count,
+            strip_tl,
+            strip_stats,
+            auto_queue,
+            &translate_lang,
+        );
         let row = kit2.save_new_doc(&doc, Some(extra))?;
         let doc_id = row.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        if !translate_lang.is_empty() {
+            set_translate_lang(&kit2, &doc_id, &translate_lang);
+        }
         let ts = crate::store::now();
         kit2.with_db(|c| {
             c.execute(
@@ -3255,6 +3429,7 @@ async fn load_more_chapters(kit: &Kit, doc_id: &str, req: &Request<'_>) -> Reply
         Err(e) => return Reply::err(500, e),
     };
     let (source_id, novel_url, raw_ch, strip_tl, strip_stats, auto_queue) = row;
+    let translate_lang = get_translate_lang(kit, doc_id);
     let mut toc: Vec<TocChapter> = serde_json::from_str(&raw_ch).unwrap_or_default();
 
     // Path A: LNReader Worker pushed chapter HTMLs directly -> clean & append atomically!
@@ -3284,6 +3459,7 @@ async fn load_more_chapters(kit: &Kit, doc_id: &str, req: &Request<'_>) -> Reply
             let html = item.get("html").and_then(|v| v.as_str()).unwrap_or("");
             let blocks = clean_chapter_html(html, &ctitle, &[], strip_tl, strip_stats);
             if !blocks.is_empty() {
+                let (ctitle, blocks) = maybe_translate_chapter(kit, ctitle, blocks, &translate_lang).await;
                 to_append.push((idx, ctitle, blocks));
             }
         }
@@ -3299,6 +3475,7 @@ async fn load_more_chapters(kit: &Kit, doc_id: &str, req: &Request<'_>) -> Reply
                     t.doc_chap = Some(*chap_idx);
                 }
             }
+            set_new_chapters(kit, doc_id, 0);
         }
         let loaded = toc.iter().filter(|c| c.loaded).count();
         let total = toc.len();
@@ -3370,6 +3547,7 @@ async fn load_more_chapters(kit: &Kit, doc_id: &str, req: &Request<'_>) -> Reply
             Ok(_) => return Reply::err(422, "Could not extract readable text from that chapter."),
             Err(e) => return Reply::err(422, e),
         };
+        let (ctitle, blocks) = maybe_translate_chapter(kit, ctitle, blocks, &translate_lang).await;
         let Some((_meta, mut body)) = kit.doc(doc_id) else {
             return Reply::err(404, "No such document.");
         };
@@ -3381,6 +3559,9 @@ async fn load_more_chapters(kit: &Kit, doc_id: &str, req: &Request<'_>) -> Reply
         if let (Some(t), Some(ci)) = (toc.get_mut(idx), chap_idx) {
             t.loaded = true;
             t.doc_chap = Some(ci);
+        }
+        if !added_chaps.is_empty() {
+            set_new_chapters(kit, doc_id, 0);
         }
         let loaded = toc.iter().filter(|c| c.loaded).count();
         let total = toc.len();
@@ -3433,6 +3614,7 @@ async fn load_more_chapters(kit: &Kit, doc_id: &str, req: &Request<'_>) -> Reply
             };
             if let Ok((ctitle, blocks)) = parse_json_chapter_html(&res.text(), &ch.title, &spec.chapter, strip_tl, strip_stats) {
                 if !blocks.is_empty() {
+                    let (ctitle, blocks) = maybe_translate_chapter(&kit2, ctitle, blocks, &translate_lang).await;
                     fetched.push((idx, ctitle, blocks));
                 }
             }
@@ -3451,6 +3633,9 @@ async fn load_more_chapters(kit: &Kit, doc_id: &str, req: &Request<'_>) -> Reply
                 t.loaded = true;
                 t.doc_chap = Some(*chap_idx);
             }
+        }
+        if !added_chaps.is_empty() {
+            set_new_chapters(&kit2, &doc_s, 0);
         }
         let loaded = toc.iter().filter(|c| c.loaded).count();
         let total = toc.len();
@@ -3558,11 +3743,149 @@ async fn sync_novel(kit: &Kit, doc_id: &str, req: &Request<'_>) -> Reply {
     }) {
         return Reply::err(500, e);
     }
+    let new_chapters = if added > 0 {
+        let updated_new = get_new_chapters(kit, doc_id).saturating_add(added);
+        set_new_chapters(kit, doc_id, updated_new);
+        updated_new
+    } else {
+        get_new_chapters(kit, doc_id)
+    };
     sync_doc_extra(kit, doc_id, &source_id, &novel_url, loaded, total, strip_tl, strip_stats, auto_queue);
     if added > 0 && auto_queue {
         enqueue_doc_in_up_next(kit, doc_id);
     }
-    Reply::ok(json!({ "added": added, "loaded_count": loaded, "total_count": total, "queued": added > 0 && auto_queue }))
+    Reply::ok(json!({
+        "added": added,
+        "new_chapters": new_chapters,
+        "loaded_count": loaded,
+        "total_count": total,
+        "queued": added > 0 && auto_queue,
+    }))
+}
+
+fn mark_novel_seen(kit: &Kit, doc_id: &str) -> Reply {
+    let row = match kit.with_db(|c| {
+        c.query_row(
+            "select source_id, novel_url, loaded_count, total_count, tts_strip_tl, tts_strip_stats, auto_queue \
+             from extensions_novels where doc_id = ?1",
+            [doc_id],
+            |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, i64>(2)? as usize,
+                    r.get::<_, i64>(3)? as usize,
+                    r.get::<_, i64>(4)? != 0,
+                    r.get::<_, i64>(5)? != 0,
+                    r.get::<_, i64>(6)? != 0,
+                ))
+            },
+        )
+        .optional()
+    }) {
+        Ok(Some(v)) => v,
+        Ok(None) => return Reply::err(404, "Not an extension novel."),
+        Err(e) => return Reply::err(500, e),
+    };
+    let (source_id, novel_url, loaded, total, strip_tl, strip_stats, auto_queue) = row;
+    set_new_chapters(kit, doc_id, 0);
+    sync_doc_extra(kit, doc_id, &source_id, &novel_url, loaded, total, strip_tl, strip_stats, auto_queue);
+    Reply::ok(json!({ "ok": true, "doc_id": doc_id, "new_chapters": 0 }))
+}
+
+fn prevoice_novel(kit: &Kit, doc_id: &str, req: &Request<'_>) -> Reply {
+    let exists: bool = match kit.with_db(|c| {
+        c.query_row("select 1 from extensions_novels where doc_id = ?1", [doc_id], |_| Ok(true))
+            .optional()
+    }) {
+        Ok(Some(true)) => true,
+        Ok(_) => false,
+        Err(e) => return Reply::err(500, e),
+    };
+    if !exists {
+        return Reply::err(404, "Not an extension novel.");
+    }
+    let Some((meta, body)) = kit.doc(doc_id) else {
+        return Reply::err(404, "No such document.");
+    };
+    if body.segments.is_empty() {
+        return Reply::err(422, "This novel has no segments to cache.");
+    }
+    let chapters_n = req
+        .body
+        .get("chapters")
+        .and_then(|v| v.as_u64())
+        .map(|n| (n as usize).clamp(1, MAX_BATCH_CHAPTERS))
+        .unwrap_or(10);
+    let cur_seg = meta
+        .pointer("/position/seg")
+        .and_then(|v| v.as_u64())
+        .map(|s| s as usize)
+        .unwrap_or(0)
+        .min(body.segments.len().saturating_sub(1));
+    let end_seg = if body.chapters.is_empty() {
+        body.segments.len()
+    } else {
+        let cur_chap = body
+            .chapters
+            .iter()
+            .rposition(|c| c.seg <= cur_seg)
+            .unwrap_or(0);
+        let stop_chap = cur_chap.saturating_add(chapters_n);
+        if stop_chap < body.chapters.len() {
+            body.chapters[stop_chap].seg.min(body.segments.len())
+        } else {
+            body.segments.len()
+        }
+    };
+    let start_seg = cur_seg.min(end_seg);
+    let total_segs = end_seg.saturating_sub(start_seg);
+    let kit2 = kit.clone();
+    let doc_s = doc_id.to_string();
+    let job = kit.start_job("extvoice", Some(doc_id), move |progress| async move {
+        if total_segs == 0 {
+            return Ok("Cached 0 segments".to_string());
+        }
+        let mut cached = 0usize;
+        let mut failed = 0usize;
+        for (idx, seg_i) in (start_seg..end_seg).enumerate() {
+            progress.set(
+                &format!("Caching audio {}/{}", idx + 1, total_segs),
+                0.02 + 0.96 * (idx as f64 / total_segs as f64),
+            );
+            match kit2.segment_entry(&doc_s, seg_i, "").await {
+                Ok(v) => {
+                    if v.get("status").and_then(|s| s.as_str()) == Some("error") {
+                        failed += 1;
+                    } else {
+                        cached += 1;
+                    }
+                }
+                Err(e) => {
+                    failed += 1;
+                    if cached == 0 && failed >= 3 {
+                        return Err(e);
+                    }
+                }
+            }
+        }
+        if cached == 0 && failed > 0 {
+            return Err("Could not synthesize audio for those chapters.".into());
+        }
+        Ok(format!(
+            "Cached {} audio segment{}{}",
+            cached,
+            if cached == 1 { "" } else { "s" },
+            if failed > 0 { format!(" ({failed} skipped)") } else { String::new() }
+        ))
+    });
+    Reply::ok(json!({
+        "job": job,
+        "chapters": chapters_n,
+        "start_seg": start_seg,
+        "end_seg": end_seg,
+        "segments": total_segs,
+    }))
 }
 
 async fn migrate_novel(kit: &Kit, doc_id: &str, req: &Request<'_>) -> Reply {
@@ -3744,10 +4067,12 @@ fn _keep_segment_doc_ref(d: &Doc) -> segment::Doc {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::commands::AppState;
+    use crate::commands::{AiConfig, AppState};
     use crate::plugins;
     use std::sync::Mutex as StdMutex;
     use tempfile::TempDir;
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
 
     static TEST_SERIAL: LazyLock<tokio::sync::Mutex<()>> = LazyLock::new(|| tokio::sync::Mutex::new(()));
 
@@ -4316,5 +4641,260 @@ mod tests {
         assert_eq!(res2["kind"], "source");
 
         *TEST_HTTP.lock().unwrap() = None;
+    }
+
+    #[test]
+    fn max_batch_chapters_is_fifty() {
+        assert_eq!(MAX_BATCH_CHAPTERS, 50);
+    }
+
+    #[tokio::test]
+    async fn new_chapters_tracking_seen_and_load_more_reset() {
+        let _guard = TEST_SERIAL.lock().await;
+        let (_dir, kit) = test_kit();
+        let mock = MockHttp::new();
+        *TEST_HTTP.lock().unwrap() = Some(mock.clone());
+
+        let repo_url = "https://updates.example/plugins.min.json";
+        mock.add(
+            repo_url,
+            200,
+            "application/json",
+            r#"[{
+                "id": "updnovel",
+                "name": "UpdNovel",
+                "site": "https://updnovel.example",
+                "lang": "en",
+                "version": "1.0.0",
+                "url": "https://updates.example/updnovel.js"
+            }]"#,
+        );
+        mock.add("https://updates.example/updnovel.js", 200, "application/javascript", "exports.default = { id: 'updnovel' };");
+
+        let (st, rep) = call(&kit, "POST", "repos", &[], json!({ "url": repo_url })).await;
+        assert_eq!(st, 200, "{rep}");
+        let repo_id = rep["repo"]["id"].as_str().unwrap().to_string();
+        let (st, inst) = call(&kit, "POST", "sources/install", &[], json!({ "repo_id": repo_id, "source_id": "updnovel" })).await;
+        assert_eq!(st, 200, "{inst}");
+        let sid = inst["source"]["id"].as_str().unwrap().to_string();
+
+        let (st, ing) = call(
+            &kit,
+            "POST",
+            "novels/add",
+            &[],
+            json!({
+                "source_id": sid,
+                "novel_url": "https://updnovel.example/n/7",
+                "title": "River Lantern",
+                "chapters": [
+                    { "title": "Ch 1", "url": "https://updnovel.example/n/7/1" },
+                    { "title": "Ch 2", "url": "https://updnovel.example/n/7/2" }
+                ],
+                "initial_html": [
+                    { "index": 0, "title": "Ch 1", "html": "<p>Opening lantern prose.</p>" }
+                ]
+            }),
+        )
+        .await;
+        assert_eq!(st, 200, "{ing}");
+        let doc_id = ing["doc_id"].as_str().unwrap().to_string();
+
+        let (st, nv0) = call(&kit, "GET", &format!("novels/{doc_id}"), &[], json!(null)).await;
+        assert_eq!(st, 200, "{nv0}");
+        assert_eq!(nv0["new_chapters"], 0);
+        assert_eq!(kit.doc(&doc_id).unwrap().0["extra"]["extensions"]["new_chapters"], 0);
+
+        // Sync finds 2 new chapters -> new_chapters increments and mirrors to doc.extra.extensions
+        let (st, sy) = call(
+            &kit,
+            "POST",
+            &format!("novels/{doc_id}/sync"),
+            &[],
+            json!({
+                "chapters": [
+                    { "title": "Ch 1", "url": "https://updnovel.example/n/7/1" },
+                    { "title": "Ch 2", "url": "https://updnovel.example/n/7/2" },
+                    { "title": "Ch 3", "url": "https://updnovel.example/n/7/3" },
+                    { "title": "Ch 4", "url": "https://updnovel.example/n/7/4" }
+                ]
+            }),
+        )
+        .await;
+        assert_eq!(st, 200, "{sy}");
+        assert_eq!(sy["added"], 2);
+        assert_eq!(sy["new_chapters"], 2);
+        let (_, nv1) = call(&kit, "GET", &format!("novels/{doc_id}"), &[], json!(null)).await;
+        assert_eq!(nv1["new_chapters"], 2);
+        let (_, list1) = call(&kit, "GET", "novels", &[], json!(null)).await;
+        assert_eq!(list1["novels"][0]["new_chapters"], 2);
+        assert_eq!(kit.doc(&doc_id).unwrap().0["extra"]["extensions"]["new_chapters"], 2);
+
+        // POST /seen resets new_chapters to 0 and mirrors to doc.extra.extensions
+        let (st, seen) = call(&kit, "POST", &format!("novels/{doc_id}/seen"), &[], json!({})).await;
+        assert_eq!(st, 200, "{seen}");
+        assert_eq!(seen["new_chapters"], 0);
+        let (_, nv2) = call(&kit, "GET", &format!("novels/{doc_id}"), &[], json!(null)).await;
+        assert_eq!(nv2["new_chapters"], 0);
+        assert_eq!(kit.doc(&doc_id).unwrap().0["extra"]["extensions"]["new_chapters"], 0);
+
+        // Sync adds 1 more chapter, then load-more resets new_chapters back to 0
+        let (st, sy2) = call(
+            &kit,
+            "POST",
+            &format!("novels/{doc_id}/sync"),
+            &[],
+            json!({
+                "chapters": [
+                    { "title": "Ch 1", "url": "https://updnovel.example/n/7/1" },
+                    { "title": "Ch 2", "url": "https://updnovel.example/n/7/2" },
+                    { "title": "Ch 3", "url": "https://updnovel.example/n/7/3" },
+                    { "title": "Ch 4", "url": "https://updnovel.example/n/7/4" },
+                    { "title": "Ch 5", "url": "https://updnovel.example/n/7/5" }
+                ]
+            }),
+        )
+        .await;
+        assert_eq!(st, 200, "{sy2}");
+        assert_eq!(sy2["new_chapters"], 1);
+
+        let (st, lm) = call(
+            &kit,
+            "POST",
+            &format!("novels/{doc_id}/load-more"),
+            &[],
+            json!({
+                "chapters_html": [
+                    { "index": 1, "title": "Ch 2", "html": "<p>Second chapter prose.</p>" }
+                ]
+            }),
+        )
+        .await;
+        assert_eq!(st, 200, "{lm}");
+        assert_eq!(lm["added"], 1);
+        let (_, nv3) = call(&kit, "GET", &format!("novels/{doc_id}"), &[], json!(null)).await;
+        assert_eq!(nv3["new_chapters"], 0);
+        assert_eq!(kit.doc(&doc_id).unwrap().0["extra"]["extensions"]["new_chapters"], 0);
+
+        *TEST_HTTP.lock().unwrap() = None;
+    }
+
+    #[tokio::test]
+    async fn translate_lang_persistence_and_doc_extra_mirror() {
+        let _guard = TEST_SERIAL.lock().await;
+        let (_dir, kit) = test_kit();
+        let mock = MockHttp::new();
+        *TEST_HTTP.lock().unwrap() = Some(mock.clone());
+
+        let spec = json!({
+            "id": "tr-novels",
+            "name": "TR Novels",
+            "site": "https://tr.example",
+            "novel": {
+                "title": "h1", "author": ".by",
+                "chapter_item": "ul li", "chapter_title": "a", "chapter_url": "a"
+            },
+            "chapter": { "content": ".body", "title": "h2", "remove": [] }
+        });
+        let (st, inst) = call(&kit, "POST", "sources/install", &[], json!({ "spec": spec })).await;
+        assert_eq!(st, 200, "{inst}");
+        let sid = inst["source"]["id"].as_str().unwrap().to_string();
+
+        mock.add(
+            "https://tr.example/book/c1",
+            200,
+            "text/html",
+            "<h2>Chapter 1</h2><div class='body'><p>The wind stirred the reeds.</p></div>",
+        );
+
+        let (st, r) = call(
+            &kit,
+            "POST",
+            "novels/add",
+            &[],
+            json!({
+                "source_id": sid,
+                "url": "https://tr.example/book",
+                "title": "Wind Reeds",
+                "chapters": [{ "title": "Chapter 1", "url": "https://tr.example/book/c1" }],
+                "initial_chapters": 1,
+                "fast": true,
+                "translate_lang": "es"
+            }),
+        )
+        .await;
+        assert_eq!(st, 200, "{r}");
+        let doc_id = r["doc_id"].as_str().unwrap().to_string();
+
+        let (st, nv) = call(&kit, "GET", &format!("novels/{doc_id}"), &[], json!(null)).await;
+        assert_eq!(st, 200, "{nv}");
+        assert_eq!(nv["translate_lang"], "es");
+        let (_, list) = call(&kit, "GET", "novels", &[], json!(null)).await;
+        assert_eq!(list["novels"][0]["translate_lang"], "es");
+        let (meta, _) = kit.doc(&doc_id).unwrap();
+        assert_eq!(meta["extra"]["extensions"]["translate_lang"], "es");
+        assert_eq!(meta["extra"]["lang"], "es");
+
+        // Patch updates translate_lang and mirrors into doc.extra & doc.extra.lang
+        let (st, patched) = call(&kit, "PATCH", &format!("novels/{doc_id}"), &[], json!({ "translate_lang": "ja" })).await;
+        assert_eq!(st, 200, "{patched}");
+        assert_eq!(patched["translate_lang"], "ja");
+        let (meta2, _) = kit.doc(&doc_id).unwrap();
+        assert_eq!(meta2["extra"]["extensions"]["translate_lang"], "ja");
+        assert_eq!(meta2["extra"]["lang"], "ja");
+
+        // Invalid language code is rejected cleanly with 400
+        let (st, _) = call(&kit, "PATCH", &format!("novels/{doc_id}"), &[], json!({ "translate_lang": "klingon" })).await;
+        assert_eq!(st, 400);
+
+        // Clearing translate_lang disables it cleanly
+        let (st, cleared) = call(&kit, "PATCH", &format!("novels/{doc_id}"), &[], json!({ "translate_lang": "" })).await;
+        assert_eq!(st, 200, "{cleared}");
+        assert_eq!(cleared["translate_lang"], "");
+        let (meta3, _) = kit.doc(&doc_id).unwrap();
+        assert_eq!(meta3["extra"]["extensions"]["translate_lang"], "");
+
+        *TEST_HTTP.lock().unwrap() = None;
+    }
+
+    #[tokio::test]
+    async fn maybe_translate_chapter_translates_and_preserves_skipped_blocks() {
+        let (_d1, kit_plain) = test_kit();
+        let blocks = vec![
+            Block::p("First line."),
+            Block::p("HP: 100 | MP: 50").skipped(),
+            Block::p("Second line."),
+        ];
+        // Without an LLM configured, chapter passes through untouched.
+        let (t0, b0) = maybe_translate_chapter(&kit_plain, "Chapter 1".into(), blocks.clone(), "es").await;
+        assert_eq!(t0, "Chapter 1");
+        assert_eq!(b0[0].text, "First line.");
+        assert!(b0[1].skip);
+
+        // With an LLM endpoint configured, title + non-skipped blocks are translated in place.
+        let server = MockServer::start().await;
+        let inner = json!({ "translations": ["ES: Chapter 1", "ES: First line.", "ES: Second line."] });
+        Mock::given(method("POST"))
+            .and(path("/chat/completions"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "choices": [{ "message": { "content": serde_json::to_string(&inner).unwrap() } }]
+            })))
+            .mount(&server)
+            .await;
+
+        let dir = TempDir::new().unwrap();
+        let state = AppState::new(dir.path().to_path_buf()).unwrap().into_shared();
+        state.secrets.set("ai_api_key", "test-key").unwrap();
+        *state.ai.write().unwrap() = AiConfig { base_url: server.uri(), model: "test-model".into() };
+        let kit_ai = Kit::new(state);
+
+        let (t1, b1) = maybe_translate_chapter(&kit_ai, "Chapter 1".into(), blocks, "es").await;
+        assert_eq!(t1, "ES: Chapter 1");
+        assert_eq!(b1[0].text, "ES: First line.");
+        assert!(!b1[0].skip);
+        assert_eq!(b1[1].text, "HP: 100 | MP: 50", "skipped blocks stay untouched");
+        assert!(b1[1].skip);
+        assert_eq!(b1[2].text, "ES: Second line.");
+        assert!(!b1[2].skip);
     }
 }

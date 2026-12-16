@@ -70,7 +70,15 @@ pub fn run() {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
             // Arc-shared so plugin jobs can outlive the request that started them.
-            app.manage(commands::AppState::new(dir)?.into_shared());
+            let state = commands::AppState::new(dir)?.into_shared();
+            if let Some(arg) = std::env::args()
+                .skip(1)
+                .map(|a| a.trim().to_string())
+                .find(|a| a.get(..10).map(|p| p.eq_ignore_ascii_case("lorelei://")).unwrap_or(false))
+            {
+                *state.pending_deep_link.lock().unwrap_or_else(|e| e.into_inner()) = Some(arg);
+            }
+            app.manage(state);
             Ok(())
         })
         .run(tauri::generate_context!())

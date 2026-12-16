@@ -216,6 +216,31 @@ pub struct ShelfItem {
 }
 
 impl ShelfItem {
+    fn is_webnovel(&self) -> bool {
+        self.meta
+            .get("extra")
+            .and_then(|e| e.get("extensions"))
+            .map(Value::is_object)
+            .unwrap_or(false)
+    }
+
+    fn is_book(&self) -> bool {
+        !self.is_webnovel()
+            && matches!(
+                self.kind.as_str(),
+                "epub" | "pdf" | "docx" | "audiobook" | "txt" | "md"
+            )
+    }
+
+    fn matches_kind(&self, kind: &str) -> bool {
+        match kind {
+            "" => true,
+            "webnovel" => self.is_webnovel(),
+            "book" => self.is_book(),
+            other => self.kind == other,
+        }
+    }
+
     fn recent_key(&self) -> f64 {
         self.opened.unwrap_or(0.0).max(self.position_updated.unwrap_or(0.0)).max(self.created)
     }
@@ -332,7 +357,7 @@ pub fn select(
                 continue;
             }
         }
-        if !kind.is_empty() && it.kind != kind {
+        if !it.matches_kind(kind) {
             continue;
         }
         if !collection.is_empty() && !it.collections.iter().any(|c| c == collection) {
@@ -706,7 +731,7 @@ fn library(kit: &Kit, req: &Request) -> Reply {
             if filter == "finished" && !it.completed {
                 continue;
             }
-            if !kind.is_empty() && it.kind != kind {
+            if !it.matches_kind(&kind) {
                 continue;
             }
             if !collection_id.is_empty() && !it.collections.iter().any(|c| c == &collection_id) {
@@ -735,8 +760,24 @@ fn library(kit: &Kit, req: &Request) -> Reply {
         .collect();
     let total = rows.iter().filter(|r| !r.archived).count();
     let archived = rows.iter().filter(|r| r.archived).count();
+    let progress = rows
+        .iter()
+        .filter(|r| !r.archived && !r.completed && r.progress > 0.0 && r.progress < 0.995)
+        .count();
+    let finished = rows.iter().filter(|r| !r.archived && r.completed).count();
+    let webnovels = rows.iter().filter(|r| !r.archived && r.is_webnovel()).count();
+    let books = rows.iter().filter(|r| !r.archived && r.is_book()).count();
     Reply::ok(json!({
         "items": items, "shown": out.len(), "total": total, "archived": archived,
+        "webnovels": webnovels, "books": books,
+        "counts": {
+            "all": total,
+            "progress": progress,
+            "webnovels": webnovels,
+            "books": books,
+            "finished": finished,
+            "archived": archived,
+        },
         "sort": sort, "filter": filter
     }))
 }
@@ -1348,5 +1389,86 @@ mod tests {
 
         let (st, _) = call(&kit, "POST", "shelves/listen", json!({ "doc": last, "seconds": 30, "day": "2026-12-15" })).await;
         assert_eq!(st, 400);
+    }
+
+    #[test]
+    fn virtual_kind_filters_webnovels_and_books() {
+        let rows = vec![
+            ShelfItem {
+                kind: "url".into(),
+                meta: json!({ "id": "d1", "extra": { "extensions": { "source_id": "rr", "loaded": 5, "total": 20 } } }),
+                ..item(1)
+            },
+            ShelfItem { kind: "epub".into(), meta: json!({ "id": "d2", "extra": {} }), ..item(2) },
+            ShelfItem { kind: "audiobook".into(), meta: json!({ "id": "d3", "extra": {} }), ..item(3) },
+            ShelfItem { kind: "url".into(), meta: json!({ "id": "d4", "extra": {} }), ..item(4) },
+            ShelfItem {
+                kind: "epub".into(),
+                meta: json!({ "id": "d5", "extra": { "extensions": { "source_id": "ln" } } }),
+                ..item(5)
+            },
+            ShelfItem { kind: "paste".into(), meta: json!({ "id": "d6", "extra": {} }), ..item(6) },
+            ShelfItem {
+                kind: "md".into(),
+                archived: true,
+                meta: json!({ "id": "d7", "extra": {} }),
+                ..item(7)
+            },
+        ];
+
+        assert_eq!(ids(&select(&rows, "recent", "all", "webnovel", "", "").unwrap()), ["d5", "d1"]);
+        assert_eq!(ids(&select(&rows, "recent", "all", "book", "", "").unwrap()), ["d3", "d2"]);
+        assert_eq!(ids(&select(&rows, "recent", "archived", "book", "", "").unwrap()), ["d7"]);
+        assert_eq!(ids(&select(&rows, "recent", "all", "url", "", "").unwrap()), ["d4", "d1"]);
+        assert_eq!(ids(&select(&rows, "recent", "all", "paste", "", "").unwrap()), ["d6"]);
+    }
+
+    #[tokio::test]
+    async fn library_endpoint_filters_virtual_kinds_and_reports_counts() {
+        let (_dir, kit) = kit();
+        let save_kind = |text: &str, title: &str, kind: &str, extra: Option<Value>| -> String {
+            let doc = crate::import::from_text(text, title, kind).unwrap();
+            let row = kit.save_new_doc(&doc, extra).unwrap();
+            row["id"].as_str().unwrap().to_string()
+        };
+
+        let epub_id = save_kind("First chapter of an ebook.", "Novel Book", "epub", None);
+        let pdf_id = save_kind("Academic monograph text.", "Paper", "pdf", None);
+        let wn_id = save_kind(
+            "Opening chapter of a web serial with immortal sects.",
+            "Cultivation Tale",
+            "url",
+            Some(json!({ "extensions": { "source_id": "rr", "loaded": 3, "total": 100 } })),
+        );
+        let _article_id = save_kind("A short blog post.", "Essay", "url", None);
+        let _paste_id = save_kind("Quick pasted memo.", "Scratch", "paste", None);
+
+        call(&kit, "POST", "shelves/flags", json!({ "doc": pdf_id.as_str(), "archived": true })).await;
+
+        let (st, out) = callq(&kit, "GET", "shelves/library", &[("kind", "webnovel")], json!(null)).await;
+        assert_eq!(st, 200, "{out}");
+        let wn_ids: Vec<&str> = out["items"].as_array().unwrap().iter().map(|i| i["id"].as_str().unwrap()).collect();
+        assert_eq!(wn_ids, [wn_id.as_str()]);
+        assert_eq!(out["webnovels"], 1);
+        assert_eq!(out["books"], 1);
+        assert_eq!(out["counts"]["webnovels"], 1);
+        assert_eq!(out["counts"]["books"], 1);
+        assert_eq!(out["counts"]["all"], 4);
+        assert_eq!(out["counts"]["archived"], 1);
+
+        let (st, out) = callq(&kit, "GET", "shelves/library", &[("kind", "book")], json!(null)).await;
+        assert_eq!(st, 200, "{out}");
+        let book_ids: Vec<&str> = out["items"].as_array().unwrap().iter().map(|i| i["id"].as_str().unwrap()).collect();
+        assert_eq!(book_ids, [epub_id.as_str()]);
+
+        let (st, out) = callq(&kit, "GET", "shelves/library", &[("kind", "book"), ("filter", "archived")], json!(null)).await;
+        assert_eq!(st, 200, "{out}");
+        let arch_ids: Vec<&str> = out["items"].as_array().unwrap().iter().map(|i| i["id"].as_str().unwrap()).collect();
+        assert_eq!(arch_ids, [pdf_id.as_str()]);
+
+        let (st, out) = callq(&kit, "GET", "shelves/library", &[("kind", "webnovel"), ("q", "immortal")], json!(null)).await;
+        assert_eq!(st, 200, "{out}");
+        assert_eq!(out["items"].as_array().unwrap().len(), 1);
+        assert_eq!(out["items"][0]["id"], wn_id);
     }
 }

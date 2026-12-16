@@ -8,6 +8,7 @@ export class Player extends EventTarget {
     this.info = new Map(); this.done = new Map(); this.pool = new Map();
     this.cur = -1; this.t0 = 0; this.audio = null; this.words = null; this.duration = 0;
     this.state = 'paused'; this.gen = 0; this.raf = 0; this.live = false;
+    this.pausedAt = 0; this.fadeTimer = 0; this.fading = false;
     this.title = null; this.artist = null; this.artworkUrl = null;
     this.shouldContinue = () => true;
   }
@@ -19,6 +20,17 @@ export class Player extends EventTarget {
   emit(type, detail = {}) { this.dispatchEvent(new CustomEvent(type, { detail })); }
   setState(s, extra = {}) { this.state = s; this.emit('state', { state: s, ...extra }); }
   get playing() { return this.state === 'playing' || (this.state === 'loading' && this.wantPlay); }
+
+  cancelFade() {
+    if (this.fadeTimer) {
+      clearInterval(this.fadeTimer);
+      this.fadeTimer = 0;
+    }
+    this.fading = false;
+    if (this.audio) {
+      try { this.audio.volume = 1; } catch { /* ignore */ }
+    }
+  }
 
   load(docId, nseg, voice) {
     this.stop();
@@ -71,6 +83,8 @@ export class Player extends EventTarget {
 
   // Select a segment without playing (resume position, taps while paused).
   cue(i, t = 0) {
+    this.cancelFade();
+    this.pausedAt = 0;
     if (this.audio) { this.gen++; this.dispose(this.audio); this.audio = null; }
     this.cur = Math.max(0, Math.min(i, this.nseg - 1)); this.t0 = t; this.words = null; this.duration = 0;
     this.wantPlay = false;
@@ -83,6 +97,8 @@ export class Player extends EventTarget {
 
   async play(i = this.cur, t = 0, { auto = false } = {}) {
     if (i < 0 || i >= this.nseg) return;
+    if (!auto) this.cancelFade();
+    this.pausedAt = 0;
     const g = ++this.gen;
     if (this.audio) { this.dispose(this.audio); this.audio = null; }
     const changed = i !== this.cur;
@@ -111,6 +127,7 @@ export class Player extends EventTarget {
     }
     this.pool.delete(i);
     this.audio = a;
+    if (!this.fading) { try { a.volume = 1; } catch { /* ignore */ } }
     if (info) { this.words = info.words; this.duration = info.duration; this.emit('words', { i }); }
     a.playbackRate = this.speed;
     a.onended = () => this.onEnded(g);
@@ -165,34 +182,105 @@ export class Player extends EventTarget {
   onEnded(g) {
     if (g !== this.gen) return;
     const next = this.cur + 1;
-    if (next >= this.nseg) { this.wantPlay = false; this.t0 = 0; this.setState('paused'); this.emit('finished'); return; }
-    if (!this.shouldContinue(next, this.cur)) { this.wantPlay = false; this.cue(next, 0); this.emit('stopped', { reason: 'sleep' }); return; }
+    if (next >= this.nseg) { this.cancelFade(); this.wantPlay = false; this.t0 = 0; this.setState('paused'); this.emit('finished'); return; }
+    if (!this.shouldContinue(next, this.cur)) { this.cancelFade(); this.wantPlay = false; this.cue(next, 0); this.emit('stopped', { reason: 'sleep' }); return; }
     this.play(next, 0, { auto: true });
   }
 
   fail(e, g) {
     if (g !== undefined && g !== this.gen) return;
+    this.cancelFade();
     this.wantPlay = false;
     this.t0 = this.time();
     this.setState('error', { message: (e && e.message) || 'Something went wrong.' });
   }
 
   pause() {
+    this.cancelFade();
     this.wantPlay = false;
+    this.pausedAt = Date.now();
     if (this.audio) { this.t0 = this.audio.currentTime; this.audio.pause(); }
     cancelAnimationFrame(this.raf);
     this.setState('paused');
     this.emit('paused');
   }
+
+  // Smoothly ramp audio volume down to 0 over `ms`, pause, restore volume to 1, and emit 'paused'.
+  fadeOutAndPause(ms = 6000) {
+    this.cancelFade();
+    const a = this.audio;
+    if (!a || !this.playing || a.paused || ms <= 0) {
+      this.pause();
+      return Promise.resolve();
+    }
+    const docId = this.docId;
+    const startVol = typeof a.volume === 'number' ? a.volume : 1;
+    const started = performance.now();
+    this.fading = true;
+    return new Promise((resolve) => {
+      this.fadeTimer = setInterval(() => {
+        if (this.docId !== docId || !this.wantPlay) {
+          this.cancelFade();
+          resolve();
+          return;
+        }
+        const frac = Math.min(1, (performance.now() - started) / ms);
+        const cur = this.audio;
+        if (cur) {
+          try { cur.volume = Math.max(0, startVol * (1 - frac)); } catch { /* ignore */ }
+        }
+        if (frac >= 1) {
+          clearInterval(this.fadeTimer);
+          this.fadeTimer = 0;
+          this.fading = false;
+          this.wantPlay = false;
+          this.pausedAt = Date.now();
+          if (cur) {
+            this.t0 = cur.currentTime;
+            cur.pause();
+            try { cur.volume = 1; } catch { /* ignore */ }
+          }
+          cancelAnimationFrame(this.raf);
+          this.setState('paused');
+          this.emit('paused');
+          resolve();
+        }
+      }, 80);
+    });
+  }
+
   resume() {
+    this.cancelFade();
+    const pausedMs = this.pausedAt ? (Date.now() - this.pausedAt) : 0;
+    this.pausedAt = 0;
     if (this.audio && !this.audio.error && this.state !== 'error' && !this.audio.ended) {
+      try { this.audio.volume = 1; } catch { /* ignore */ }
+      // Smart Auto-Rewind: after >= 60s paused, gently step back 2.5s when > 2s into the segment.
+      if (pausedMs >= 60000 && this.audio.currentTime > 2) {
+        const rewound = Math.max(0, this.audio.currentTime - 2.5);
+        try { this.audio.currentTime = rewound; } catch { /* ignore */ }
+        this.t0 = rewound;
+      }
       this.wantPlay = true;
       if (this.audio.readyState < 3) this.setState('loading');
       this.audio.play().catch((e) => { if (e.name !== 'AbortError') this.fail(e); });
-    } else this.play(Math.max(0, this.cur), this.t0);
+    } else {
+      const t = (pausedMs >= 60000 && this.t0 > 2) ? Math.max(0, this.t0 - 2.5) : this.t0;
+      this.play(Math.max(0, this.cur), t);
+    }
   }
   toggle() { if (this.playing) this.pause(); else this.resume(); }
-  stop() { this.gen++; this.wantPlay = false; cancelAnimationFrame(this.raf); if (this.audio) this.dispose(this.audio); this.audio = null; this.cur = -1; this.setState('paused'); }
+  stop() {
+    this.cancelFade();
+    this.pausedAt = 0;
+    this.gen++;
+    this.wantPlay = false;
+    cancelAnimationFrame(this.raf);
+    if (this.audio) this.dispose(this.audio);
+    this.audio = null;
+    this.cur = -1;
+    this.setState('paused');
+  }
 
   time() { return this.audio ? this.audio.currentTime : this.t0; }
   seekBy(dt) {

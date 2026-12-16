@@ -184,6 +184,29 @@ async function hasKey() {
   try { return await invoke('has_fish_key'); } catch { return false; }
 }
 
+function handleDeepLink(raw) {
+  const urlStr = String(raw || '').trim();
+  if (!/^lorelei:\/\//i.test(urlStr)) return;
+  let host = '';
+  let params;
+  try {
+    const parsed = new URL(urlStr.replace(/^lorelei:\/\//i, 'https://'));
+    host = (parsed.hostname || '').toLowerCase();
+    params = parsed.searchParams;
+  } catch {
+    const qAt = urlStr.indexOf('?');
+    host = urlStr.replace(/^lorelei:\/\//i, '').split(/[/?#]/)[0].toLowerCase();
+    params = new URLSearchParams(qAt >= 0 ? urlStr.slice(qAt + 1) : '');
+  }
+  if (host === 'add-repo' || host === 'add_repo' || host === 'repo') {
+    const target = (params.get('url') || params.get('repo') || '').trim();
+    if (target) location.hash = `#/x/extensions?add_repo=${encodeURIComponent(target)}`;
+  } else if (host === 'open') {
+    const target = (params.get('url') || '').trim();
+    if (target) location.hash = `#/x/extensions?open_url=${encodeURIComponent(target)}`;
+  }
+}
+
 async function boot() {
   const info = await invoke('app_info');
   bridge.dataDir = info.data_dir;
@@ -197,6 +220,9 @@ async function boot() {
   // network. The UI checks navigator.onLine before calling it (and before saving progress),
   // and WebKitGTK reports false on a headless box.
   try { Object.defineProperty(navigator, 'onLine', { get: () => true, configurable: true }); } catch { /* older engines */ }
+  if (info && typeof info.pending_url === 'string' && /^lorelei:\/\//i.test(info.pending_url.trim())) {
+    handleDeepLink(info.pending_url);
+  }
   hideWebOnly();
   addSettingsSection();
   watchExportLinks();
