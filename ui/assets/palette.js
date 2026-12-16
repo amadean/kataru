@@ -15,6 +15,7 @@ const THEMES = [
   { id: 'daylight', label: 'Daylight', sub: 'Crisp editorial white', swatch: '#FAFBF9', icon: 'sun', kw: 'light white crisp clean' },
   { id: 'paper', label: 'Warm Paper', sub: 'Low-glare warm sepia', swatch: '#F6EFE2', icon: 'sun', kw: 'light sepia warm book' },
   { id: 'sage', label: 'Sage', sub: 'Classic river sage', swatch: '#E6EDE9', icon: 'sun', kw: 'light classic green' },
+  { id: 'nocturne', label: 'Nocturne', sub: 'Espresso ink & champagne gold', swatch: '#141210', icon: 'moon', kw: 'dark espresso gold amber night kataru' },
   { id: 'dusk', label: 'Dusk', sub: 'Soft midnight slate', swatch: '#11171B', icon: 'moon', kw: 'dark slate night' },
   { id: 'oled', label: 'OLED Black', sub: 'True pitch black for night', swatch: '#000000', icon: 'moon', kw: 'dark black amoled pitch night' },
 ];
@@ -375,7 +376,7 @@ function buildActionsSection(q) {
     },
   );
 
-  const curTheme = S.settings.theme === 'light' ? 'sage' : S.settings.theme === 'dark' ? 'dusk' : (S.settings.theme || 'auto');
+  const curTheme = S.settings.theme === 'light' ? 'sage' : S.settings.theme === 'dark' ? 'nocturne' : (S.settings.theme || 'auto');
   for (const th of THEMES) {
     all.push({
       key: `theme:${th.id}`,

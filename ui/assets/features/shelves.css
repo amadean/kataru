@@ -4,7 +4,8 @@
 .view--library.is-sh-filtering .resume,
 .view--library.is-sh-filtering .import,
 .view--library.is-sh-filtering #empty,
-.view--library.is-sh-filtering #stack{display:none}
+main#library.is-sh-filtering #stack,
+.view--library.is-sh-filtering #stack{display:none!important}
 .view--library.is-sh-filtering .shelf{max-width:none;width:100%}
 
 .sh{display:grid;gap:10px;min-width:0}
@@ -38,6 +39,7 @@
 .sh-chip[aria-pressed=true] .sh-n{color:inherit;opacity:.8}
 [data-polarity=dark] .sh-chip[aria-pressed=true],
 [data-theme=dark] .sh-chip[aria-pressed=true],
+[data-theme=nocturne] .sh-chip[aria-pressed=true],
 [data-theme=dusk] .sh-chip[aria-pressed=true],
 [data-theme=oled] .sh-chip[aria-pressed=true]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 .sh-chip--new{color:var(--ink-2);border-style:dashed}

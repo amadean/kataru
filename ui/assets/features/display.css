@@ -75,6 +75,30 @@ html[data-rd-surface="sage"] body[data-view="reader"] {
   --shadow-lg: 0 18px 42px -18px rgba(15, 51, 41, .24), 0 4px 12px -6px rgba(15, 51, 41, .12);
 }
 
+html[data-rd-surface="nocturne"] body[data-view="reader"] {
+  --paper: #141210;
+  --slip: #1B1815;
+  --raised: #221D19;
+  --paper-2: #0E0C0B;
+  --ink: #F2EAE0;
+  --ink-2: #A79988;
+  --line: #312922;
+  --accent: #EAB564;
+  --on-accent: #141210;
+  --mark: #4A361E;
+  --mark-ink: #FDF4E2;
+  --hi: #2D2620;
+  --mark-glow: rgba(234, 181, 100, .28);
+  --focus: #EAB564;
+  --err: #E89B8E;
+  --sd1: rgba(0, 0, 0, .50);
+  --sd2: rgba(0, 0, 0, .34);
+  --sd-in: rgba(0, 0, 0, .66);
+  --scrim: rgba(6, 5, 4, .70);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .42), 0 4px 14px -4px rgba(0, 0, 0, .54);
+  --shadow-lg: 0 22px 48px -18px rgba(0, 0, 0, .74), 0 6px 16px -8px rgba(0, 0, 0, .48);
+}
+
 html[data-rd-surface="dusk"] body[data-view="reader"] {
   --paper: #11171B;
   --slip: #172026;
@@ -325,8 +349,14 @@ html.rd-listen .view--reader .folio { grid-template-columns: minmax(0, var(--rd-
 /* ---------- the Appearance sheet ---------- */
 .disp-surfaces {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
+}
+.disp-surface[data-s="auto"] {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  min-height: 44px;
+  gap: 10px;
 }
 .disp-surface {
   appearance: none;
@@ -389,7 +419,7 @@ html.rd-listen .view--reader .folio { grid-template-columns: minmax(0, var(--rd-
   background: var(--sw-ink, var(--ink));
 }
 .disp-surface[data-s="auto"] .disp-surface__swatch {
-  background: linear-gradient(135deg, #FAFBF9 50%, #11171B 50%);
+  background: linear-gradient(135deg, #F6EFE2 50%, #141210 50%);
   --sw-line: var(--line);
 }
 .disp-surface[data-s="auto"] .disp-surface__dot {
@@ -399,6 +429,7 @@ html.rd-listen .view--reader .folio { grid-template-columns: minmax(0, var(--rd-
 .disp-surface[data-s="daylight"] { --sw-bg: #FAFBF9; --sw-ink: #131A17; --sw-line: #D4DBD7; }
 .disp-surface[data-s="paper"] { --sw-bg: #F6EFE2; --sw-ink: #2B2116; --sw-line: #CFC0A4; }
 .disp-surface[data-s="sage"] { --sw-bg: #E6EDE9; --sw-ink: #0F3329; --sw-line: #B5C5BC; }
+.disp-surface[data-s="nocturne"] { --sw-bg: #141210; --sw-ink: #EAB564; --sw-line: #6A5334; }
 .disp-surface[data-s="dusk"] { --sw-bg: #11171B; --sw-ink: #DCE3E0; --sw-line: #32434D; }
 .disp-surface[data-s="oled"] { --sw-bg: #000000; --sw-ink: #D9E0DD; --sw-line: #33414B; }
 

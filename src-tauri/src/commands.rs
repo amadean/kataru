@@ -205,12 +205,12 @@ impl AppState {
             .unwrap_or_default();
         let http = reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(30))
-            .user_agent("kataru/0.10")
+            .user_agent("kataru/0.11")
             .build()?;
         let llm_http = reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(240))
             .connect_timeout(std::time::Duration::from_secs(15))
-            .user_agent("kataru/0.10")
+            .user_agent("kataru/0.11")
             .build()?;
         #[cfg(not(target_os = "android"))]
         let media_base = crate::media::MediaServer::start(data_dir.join("audio")).ok().map(|s| s.base);

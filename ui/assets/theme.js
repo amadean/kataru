@@ -5,22 +5,23 @@ export const THEME_COLORS = {
   daylight: '#FAFBF9',
   paper: '#F6EFE2',
   sage: '#E6EDE9',
+  nocturne: '#141210',
   dusk: '#11171B',
   oled: '#000000',
 };
 
 const LIGHT_THEMES = new Set(['daylight', 'paper', 'sage']);
-const DARK_THEMES = new Set(['dusk', 'oled']);
+const DARK_THEMES = new Set(['nocturne', 'dusk', 'oled']);
 const VALID_THEMES = new Set(['auto', ...LIGHT_THEMES, ...DARK_THEMES]);
 
 const mq = matchMedia('(prefers-color-scheme: dark)');
 
-let lastLight = 'sage';
-let lastDark = 'dusk';
+let lastLight = 'paper';
+let lastDark = 'nocturne';
 
 export function normalizeTheme(t) {
   if (t === 'light') return 'sage';
-  if (t === 'dark') return 'dusk';
+  if (t === 'dark') return 'nocturne';
   return VALID_THEMES.has(t) ? t : 'auto';
 }
 
@@ -49,7 +50,7 @@ function rememberPref(theme) {
 
 export function resolvedTheme() {
   const t = normalizeTheme(S.settings.theme);
-  if (t === 'auto') return mq.matches ? 'dusk' : 'sage';
+  if (t === 'auto') return mq.matches ? 'nocturne' : 'paper';
   return t;
 }
 
@@ -88,13 +89,11 @@ mq.addEventListener('change', () => {
 // Paint cached theme + polarity synchronously before settings load to prevent flash.
 try {
   const cached = localStorage.getItem('lorelei-theme');
-  if (cached) {
-    const norm = normalizeTheme(cached);
-    const boot = norm === 'auto' ? (mq.matches ? 'dusk' : 'sage') : norm;
-    const pol = themePolarity(boot);
-    document.documentElement.dataset.theme = boot;
-    document.documentElement.dataset.polarity = pol;
-    const meta = document.querySelector('meta[name=theme-color]');
-    if (meta && THEME_COLORS[boot]) meta.content = THEME_COLORS[boot];
-  }
+  const norm = cached ? normalizeTheme(cached) : 'auto';
+  const boot = norm === 'auto' ? (mq.matches ? 'nocturne' : 'paper') : norm;
+  const pol = themePolarity(boot);
+  document.documentElement.dataset.theme = boot;
+  document.documentElement.dataset.polarity = pol;
+  const meta = document.querySelector('meta[name=theme-color]');
+  if (meta && THEME_COLORS[boot]) meta.content = THEME_COLORS[boot];
 } catch { /* ignore */ }

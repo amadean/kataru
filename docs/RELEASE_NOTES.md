@@ -1,42 +1,31 @@
-**Kataru reads your books aloud in natural voices and highlights every word as it's spoken.**
+**Kataru (語る) reads your books, webnovels, articles and PDFs aloud in natural voices — with every word highlighted as it's spoken.**
 
-### New in 0.10
+### New in 0.11.0
 
-Everything from the web version is now in the app:
-
-- **Highlights and notes** in four colours, a notebook across all your books, Markdown export and quote cards.
-- **Display settings:** text size, spacing, font, justified text, focus mode and listen-only mode.
-- **Collections**, archive and finished books, search and sort, and **listening stats** with streaks.
-- **Up next:** queue books and let the next one start by itself.
-- **Pronunciation fixes:** right-click or long-press a word to change how it's said, in one book or everywhere.
-- **Soundscapes:** rain, fireplace, ocean and more, generated on your device.
-- **Free catalogue:** Gutenberg shelves, Standard Ebooks, and **LibriVox audiobooks read by people**.
-- **More ways in:** Wikipedia, Substack, Google Docs, Wattpad, RSS and Atom feeds you can follow, X threads and Hacker News.
-- **Camera scan:** photograph printed pages and listen to them. Text recognition runs on your device. The first scan downloads 12 MB once.
-- **Voices:** browse and filter the library, keep favourites, describe a narrator in words, or clone your own voice.
-- **With an AI key** (optional, in Settings → AI features): Ask the book, Character Voices, listen in another language, and two-host conversations about any document.
+- **Rebranded to Kataru** with the new **Nocturne Pulse** icon across Android, macOS, Windows, Linux, iOS, and PWA.
+- **Nocturne theme + 6 reading-grade surfaces:** espresso ink & champagne gold (`Nocturne`), `Daylight`, `Warm Paper`, `Rhine Sage`, `Rhine Dusk`, and `OLED Black` — available app-wide and per-reader in `Aa`.
+- **Crisp UI overhaul:** flat `1px` hairlines, unified radius scale, Cover Grid / List view toggle with `Webnovels` & `Books` filters, cover-derived `--ambient` tints, sticky frosted header, compact frosted Reader dock, and `2px` chapter progress bar.
+- **`⌘K` / `Ctrl+K` Command Palette:** instant search across your library, webnovel URLs, `kataru://add-repo` deep-links, themes, voices, and quick actions.
+- **3-tier Webnovels & OPDS Extensions:** built-in Royal Road, AO3, WTR-Lab (with auto-translate), and Standard Ebooks, plus sandboxed LNReader JS plugin repositories and OPDS catalogs — with 1-tap *Listen now*, Reader `All chapters` tab, `+N new` chapter badges, batch `+10/+25/+50 ch` fetch, and offline `/prevoice` TTS caching.
+- **Smarter listening:** slide-up Reader Queue drawer, Smart Auto-Rewind on pause/resume, and fade-out Sleep Timer with automatic bookmarking.
 
 ### Which file do I download?
 
 | Your device | File |
 | --- | --- |
-| Android phone or tablet | `…android-arm64.apk` (older phones: `…android-armv7.apk`) |
+| Android phone or tablet | `Kataru_0.11.0_android-arm64.apk` (older phones: `…android-armv7.apk`) |
 | Windows | `…x64-setup.exe` |
 | Mac with Apple chip (M1 or newer) | `…aarch64.dmg` |
 | Older Intel Mac | `…x64.dmg` |
 | Linux | `…amd64.AppImage` (or `.deb` for Ubuntu/Debian) |
 
-Already have Kataru on Android? Install the new APK over it; your library stays.
-
 ### First start
 
-1. Open Kataru. It asks for a Fish Audio code.
+1. Open Kataru. It asks for a free Fish Audio code.
 2. Tap **Open Fish Audio**, make a free account and copy your code.
 3. Paste it into Kataru. That's all the setup there is.
 
-Your books, voices and progress stay on your device. Kataru only uses Fish Audio's free voices.
-
-**Not tested on real phones and computers yet:** playing with the screen off on Android, and the Windows and Mac builds. Report anything odd on the Issues page.
+Your books, webnovels, voices and progress stay on your device. Kataru only uses Fish Audio's free voices.
 
 ### "This app isn't from a known developer"
 

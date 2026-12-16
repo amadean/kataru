@@ -73,6 +73,7 @@ export const KIND = {
   epub: ['Book', 'book'], pdf: ['PDF', 'file'], docx: ['Document', 'file'], txt: ['Text', 'file'], md: ['Text', 'file'],
   html: ['Web page', 'link'], url: ['Article', 'link'], image: ['Image', 'file'], paste: ['Note', 'paste'],
   podcast: ['Conversation', 'chat'], audiobook: ['Audiobook', 'headphones'],
+  webnovel: ['Webnovel', 'globe2'], gutenberg: ['Classic', 'book'],
 };
 export const kindLabel = (k) => (KIND[k] || ['Document'])[0];
 export const kindIcon = (k) => (KIND[k] || ['', 'file'])[1];
@@ -115,10 +116,11 @@ export const langName = (code) => LANG[String(code || '').toLowerCase()] || Stri
 // ---------- covers ----------
 const HUES = {
   epub: '#1D5C4B', pdf: '#5E5436', docx: '#33546B', txt: '#4D6658', md: '#4D6658', html: '#2F6670',
-  url: '#2F6670', image: '#5B5266', paste: '#466B55', podcast: '#173F35', audiobook: '#274A5A', gutenberg: '#3F5A4C',
+  url: '#2F6670', image: '#5B5266', paste: '#466B55', podcast: '#173F35', audiobook: '#274A5A',
+  gutenberg: '#3F5A4C', webnovel: '#5C422B',
 };
-// public-domain shelf: cloth-binding hues drawn from the river palette
-const SHELF = ['#1D5C4B', '#2F6670', '#33546B', '#5E5436', '#466B55', '#5B5266', '#6B4F3F', '#3F5A4C', '#274A5A'];
+// shelf: cloth-binding hues drawn from Kataru's warm nocturnal & river palette
+const SHELF = ['#5C422B', '#274A5A', '#5B465E', '#1D5C4B', '#6B4F3F', '#33546B', '#5E5436', '#3F5A4C', '#463850'];
 function hash(s) { let x = 0; for (const c of String(s)) x = (x * 31 + c.charCodeAt(0)) | 0; return Math.abs(x); }
 
 export function cover(doc, cls = 'cover') {
@@ -131,7 +133,7 @@ export function cover(doc, cls = 'cover') {
 }
 export function tcover(doc, cls = 'cover') {
   const n = hash(doc.id || doc.title);
-  const base = doc.kind === 'gutenberg' ? SHELF[n % SHELF.length] : (HUES[doc.kind] || HUES.epub);
+  const base = (doc.kind === 'gutenberg' || doc.kind === 'webnovel') ? SHELF[n % SHELF.length] : (HUES[doc.kind] || HUES.epub);
   const el = h('div', { class: `${cls} tcover`, 'aria-hidden': 'true' });
   el.style.setProperty('--tc-bg', `color-mix(in oklab, ${base} ${78 + (n % 22)}%, ${n % 2 ? '#000' : '#fff'})`);
   const title = doc.title || 'Untitled', L = title.length;

@@ -153,7 +153,7 @@ fn http() -> &'static reqwest::Client {
         reqwest::Client::builder()
             .timeout(Duration::from_secs(30))
             .connect_timeout(Duration::from_secs(10))
-            .user_agent("kataru/0.10")
+            .user_agent("kataru/0.11")
             .build()
             .unwrap_or_else(|_| reqwest::Client::new())
     });
@@ -165,7 +165,7 @@ fn clone_http() -> &'static reqwest::Client {
         reqwest::Client::builder()
             .timeout(Duration::from_secs(180))
             .connect_timeout(Duration::from_secs(15))
-            .user_agent("kataru/0.10")
+            .user_agent("kataru/0.11")
             .build()
             .unwrap_or_else(|_| reqwest::Client::new())
     });
