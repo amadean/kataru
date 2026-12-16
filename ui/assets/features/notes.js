@@ -334,7 +334,7 @@ export default function init(host) {
       // wordmark and a hairline rule
       g.fillStyle = accent;
       g.font = '500 38px Gambetta, Georgia, serif';
-      g.fillText('Lorelei', 112, 158);
+      g.fillText('Kataru', 112, 158);
       g.strokeStyle = line;
       g.lineWidth = 2;
       g.beginPath();
@@ -564,7 +564,7 @@ export default function init(host) {
     const count = h('p', { class: 'small muted nt-count' });
     const head = h('div', { class: 'nt-head' },
       h('div', {}, h('h2', { class: 'h2', text: 'Notes' }), h('p', { class: 'small muted', text: 'Highlights and notes from every document in your library.' })),
-      all.length ? markdownButton('/api/notes/export.md', 'lorelei-notebook.md', 'key chip') : null);
+      all.length ? markdownButton('/api/notes/export.md', 'kataru-notebook.md', 'key chip') : null);
     box.replaceChildren(head, h('div', { class: 'nt-search' }, h('div', { class: 'well nt-well' }, icon('search'), search)), count, listBox);
 
     function draw() {

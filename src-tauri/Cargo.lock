@@ -2384,6 +2384,45 @@ dependencies = [
 ]
 
 [[package]]
+name = "kataru"
+version = "0.10.0"
+dependencies = [
+ "anyhow",
+ "base64 0.22.1",
+ "chrono",
+ "ego-tree",
+ "encoding_rs",
+ "futures",
+ "getrandom 0.3.4",
+ "hex",
+ "image",
+ "keyring",
+ "lopdf",
+ "ocrs",
+ "proptest",
+ "quick-xml 0.39.4",
+ "regex",
+ "reqwest 0.12.28",
+ "rten",
+ "rusqlite",
+ "scraper",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-native-audio",
+ "tauri-plugin-opener",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "unicode-normalization",
+ "url",
+ "wiremock",
+ "zip",
+]
+
+[[package]]
 name = "keyboard-types"
 version = "0.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2541,45 +2580,6 @@ dependencies = [
  "thiserror 2.0.21",
  "time",
  "weezl",
-]
-
-[[package]]
-name = "lorelei"
-version = "0.10.0"
-dependencies = [
- "anyhow",
- "base64 0.22.1",
- "chrono",
- "ego-tree",
- "encoding_rs",
- "futures",
- "getrandom 0.3.4",
- "hex",
- "image",
- "keyring",
- "lopdf",
- "ocrs",
- "proptest",
- "quick-xml 0.39.4",
- "regex",
- "reqwest 0.12.28",
- "rten",
- "rusqlite",
- "scraper",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "tauri",
- "tauri-build",
- "tauri-plugin-native-audio",
- "tauri-plugin-opener",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "unicode-normalization",
- "url",
- "wiremock",
- "zip",
 ]
 
 [[package]]

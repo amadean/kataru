@@ -8,7 +8,7 @@ import { openSettings } from './sheets.js';
 import { loadLibrary } from './library.js';
 import * as offline from './offline.js';
 
-const URL_RE = /^(https?|lorelei):\/\//i;
+const URL_RE = /^(https?|kataru|lorelei):\/\//i;
 const REPO_URL_RE = /(\.json(\?|#|$)|\/opds\b|opds|plugins(\.min)?\.json|catalog\.xml)/i;
 
 const THEMES = [
@@ -169,7 +169,7 @@ function normalizeNovelHits(res) {
 function buildUrlSection(q) {
   if (!URL_RE.test(q)) return null;
   const rows = [];
-  if (/^lorelei:\/\/add-repo\b/i.test(q)) {
+  if (/^(kataru|lorelei):\/\/add-repo\b/i.test(q)) {
     const target = extractParam(q, ['url', 'repo']);
     rows.push({
       key: `url:add-repo:${target || q}`,
@@ -183,7 +183,7 @@ function buildUrlSection(q) {
         location.hash = `#/x/extensions?add_repo=${enc(target)}`;
       },
     });
-  } else if (/^lorelei:\/\/open\b/i.test(q)) {
+  } else if (/^(kataru|lorelei):\/\/open\b/i.test(q)) {
     const target = extractParam(q, ['url']);
     rows.push({
       key: `url:open:${target || q}`,

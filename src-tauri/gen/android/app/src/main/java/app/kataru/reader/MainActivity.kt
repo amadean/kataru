@@ -1,4 +1,4 @@
-package app.lorelei.reader
+package app.kataru.reader
 
 import android.os.Bundle
 import androidx.activity.enableEdgeToEdge

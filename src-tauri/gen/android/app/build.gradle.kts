@@ -17,21 +17,21 @@ val tauriProperties = Properties().apply {
 // Release signing: env vars (GitHub Actions secrets) first, then a local keystore.properties
 // (storeFile, password, keyAlias) that is gitignored. Missing both = unsigned build.
 val releaseSigning: Map<String, String>? = run {
-    val envFile = System.getenv("LORELEI_KEYSTORE")
-    val envPass = System.getenv("LORELEI_KEYSTORE_PASS")
+    val envFile = System.getenv("KATARU_KEYSTORE") ?: System.getenv("LORELEI_KEYSTORE")
+    val envPass = System.getenv("KATARU_KEYSTORE_PASS") ?: System.getenv("LORELEI_KEYSTORE_PASS")
     if (!envFile.isNullOrBlank() && !envPass.isNullOrBlank() && file(envFile).exists()) {
-        return@run mapOf("file" to envFile, "pass" to envPass, "alias" to (System.getenv("LORELEI_KEY_ALIAS") ?: "lorelei"))
+        return@run mapOf("file" to envFile, "pass" to envPass, "alias" to (System.getenv("KATARU_KEY_ALIAS") ?: System.getenv("LORELEI_KEY_ALIAS") ?: "kataru"))
     }
     val props = rootProject.file("keystore.properties")
     if (!props.exists()) return@run null
     val p = Properties().apply { props.inputStream().use { load(it) } }
     val f = p.getProperty("storeFile") ?: return@run null
-    mapOf("file" to f, "pass" to (p.getProperty("password") ?: ""), "alias" to (p.getProperty("keyAlias") ?: "lorelei"))
+    mapOf("file" to f, "pass" to (p.getProperty("password") ?: ""), "alias" to (p.getProperty("keyAlias") ?: "kataru"))
 }
 
 android {
     compileSdk = 37
-    namespace = "app.lorelei.reader"
+    namespace = "app.kataru.reader"
     signingConfigs {
         if (releaseSigning != null) {
             create("release") {
@@ -44,7 +44,7 @@ android {
     }
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
-        applicationId = "app.lorelei.reader"
+        applicationId = "app.kataru.reader"
         minSdk = 26
         targetSdk = 37
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()

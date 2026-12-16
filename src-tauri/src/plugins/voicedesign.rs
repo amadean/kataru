@@ -519,7 +519,7 @@ fn http() -> &'static reqwest::Client {
         reqwest::Client::builder()
             .timeout(Duration::from_secs(25))
             .connect_timeout(Duration::from_secs(10))
-            .user_agent("lorelei/0.1")
+            .user_agent("kataru/0.10")
             .build()
             .unwrap_or_else(|_| reqwest::Client::new())
     });

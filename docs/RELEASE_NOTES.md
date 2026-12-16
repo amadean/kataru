@@ -1,4 +1,4 @@
-**Lorelei reads your books aloud in natural voices and highlights every word as it's spoken.**
+**Kataru reads your books aloud in natural voices and highlights every word as it's spoken.**
 
 ### New in 0.10
 
@@ -26,21 +26,21 @@ Everything from the web version is now in the app:
 | Older Intel Mac | `…x64.dmg` |
 | Linux | `…amd64.AppImage` (or `.deb` for Ubuntu/Debian) |
 
-Already have Lorelei on Android? Install the new APK over it; your library stays.
+Already have Kataru on Android? Install the new APK over it; your library stays.
 
 ### First start
 
-1. Open Lorelei. It asks for a Fish Audio code.
+1. Open Kataru. It asks for a Fish Audio code.
 2. Tap **Open Fish Audio**, make a free account and copy your code.
-3. Paste it into Lorelei. That's all the setup there is.
+3. Paste it into Kataru. That's all the setup there is.
 
-Your books, voices and progress stay on your device. Lorelei only uses Fish Audio's free voices.
+Your books, voices and progress stay on your device. Kataru only uses Fish Audio's free voices.
 
 **Not tested on real phones and computers yet:** playing with the screen off on Android, and the Windows and Mac builds. Report anything odd on the Issues page.
 
 ### "This app isn't from a known developer"
 
-Lorelei is free and not paid into the app stores' signing programs, so your device warns you once:
+Kataru is free and not paid into the app stores' signing programs, so your device warns you once:
 
 - **Android:** allow installing from your browser or Files app when asked.
 - **Windows:** "Windows protected your PC" → **More info** → **Run anyway**.

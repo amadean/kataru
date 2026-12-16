@@ -78,7 +78,7 @@ export async function openReader(id) {
   R.doc = d.doc; R.paras = d.paras || []; R.segs = d.segments || []; R.marks = d.bookmarks || [];
   R.chapters = d.chapters && d.chapters.length ? d.chapters : [{ title: R.doc.title, para: 0, seg: 0 }];
   index();
-  document.title = `${R.doc.title} · Lorelei`;
+  document.title = `${R.doc.title} · Kataru`;
   $('#rBook').textContent = R.doc.title;
   R.hosts = [];
   if (R.doc.kind === 'podcast') R.hosts = await Promise.all(((R.doc.extra && R.doc.extra.hosts) || []).map(getVoice));

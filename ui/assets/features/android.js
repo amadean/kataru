@@ -14,14 +14,14 @@ export default function init(host) {
       const meta = h('p', { class: 'small muted', text: 'Checking the build' });
       const link = h('a', {
         class: 'key key--ink and__dl',
-        href: '/download/lorelei.apk',
-        download: 'Lorelei.apk',
+        href: '/download/kataru.apk',
+        download: 'Kataru.apk',
         hidden: true,
       }, icon('download'), h('span', { text: 'Download the app' }));
       const steps = h('ol', { class: 'small muted and__steps' },
         h('li', { text: 'Download the file on your phone and open it. Android asks once to allow installs from your browser.' }),
-        h('li', { text: 'Install and open Lorelei. Keep Tailscale signed in so the app can reach your library.' }),
-        h('li', { text: 'Share a link or a file to Lorelei from any app to add it to your library.' }));
+        h('li', { text: 'Install and open Kataru. Keep Tailscale signed in so the app can reach your library.' }),
+        h('li', { text: 'Share a link or a file to Kataru from any app to add it to your library.' }));
 
       container.append(h('section', { class: 'and', id: 'androidApp' },
         h('h3', { class: 'h3', text: 'Android app' }), meta, link, steps));

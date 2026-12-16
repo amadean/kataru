@@ -1,4 +1,4 @@
-// Lorelei: router, theme, drag and drop, service worker, command palette, feature host.
+// Kataru: router, theme, drag and drop, service worker, command palette, feature host.
 import { $, $$, h, toast, wireSheets, closeSheet, api, enc } from './util.js';
 import { S, loadSettings } from './store.js';
 import * as store from './store.js';
@@ -120,15 +120,15 @@ async function route() {
   if (changed) window.scrollTo({ top: 0 });
   if (name === 'x') {
     const v = host.items('views').find((it) => it.id === x[1]);
-    document.title = `${(v && v.title) || 'Lorelei'} · Lorelei`;
+    document.title = `${(v && v.title) || 'Kataru'} · Kataru`;
     const box = $('#xview');
     if (!v) { box.replaceChildren(h('p', { class: 'muted', text: 'This page is not available.' })); return; }
     box.replaceChildren();
     try { await v.render(box, params, rawQuery); } catch (e) { box.replaceChildren(h('p', { class: 'import__err', text: e.message })); }
     return;
   }
-  if (name === 'library') { document.title = 'Lorelei'; await loadLibrary(); renderBlocks($('#featLibrary'), 'librarySections', {}); }
-  else { document.title = 'Discover · Lorelei'; showDiscover(); renderBlocks($('#featDiscover'), 'discoverSections', {}); }
+  if (name === 'library') { document.title = 'Kataru'; await loadLibrary(); renderBlocks($('#featLibrary'), 'librarySections', {}); }
+  else { document.title = 'Discover · Kataru'; showDiscover(); renderBlocks($('#featDiscover'), 'discoverSections', {}); }
 }
 
 function wireDrop() {

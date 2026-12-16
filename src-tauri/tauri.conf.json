@@ -1,15 +1,15 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Lorelei",
+  "productName": "Kataru",
   "version": "0.10.0",
-  "identifier": "app.lorelei.reader",
+  "identifier": "app.kataru.reader",
   "build": {
     "frontendDist": "../ui"
   },
   "app": {
     "windows": [
       {
-        "title": "Lorelei",
+        "title": "Kataru",
         "width": 1200,
         "height": 820,
         "resizable": true,
@@ -40,11 +40,11 @@
       "icons/icon.ico"
     ],
     "category": "Education",
-    "shortDescription": "Your books, read aloud in natural voices",
-    "longDescription": "Lorelei reads your books, articles and PDFs aloud with natural voices and highlights every word as it is spoken.",
+    "shortDescription": "Your books and webnovels, read aloud in natural voices",
+    "longDescription": "Kataru reads your books, webnovels, articles and PDFs aloud with natural voices and highlights every word as it is spoken.",
     "android": {
       "minSdkVersion": 26
     },
-    "publisher": "Lorelei"
+    "publisher": "Kataru"
   }
 }

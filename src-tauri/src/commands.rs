@@ -36,7 +36,7 @@ pub const MAX_UPLOAD: usize = 80 * 1024 * 1024;
 pub const SEGMENT_CHARS: usize = 420;
 const FISH_KEY: &str = "fish_api_key";
 const AI_KEY: &str = "ai_api_key";
-const KEYCHAIN_SERVICE: &str = "app.lorelei.reader";
+const KEYCHAIN_SERVICE: &str = "app.kataru.reader";
 
 fn now() -> f64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0)
@@ -187,7 +187,7 @@ pub struct AppState {
     pub media_base: Option<String>,
     /// the most-used voice per language, for documents that do not speak English
     lang_voice: Mutex<HashMap<String, (f64, String)>>,
-    /// One-shot `lorelei://` launch URL captured at startup and drained on first `app_info`.
+    /// One-shot `kataru://` (or legacy `lorelei://`) launch URL captured at startup and drained on first `app_info`.
     pub pending_deep_link: std::sync::Mutex<Option<String>>,
     /// A shared handle to this state for plugins (their jobs outlive one request).
     me: std::sync::OnceLock<std::sync::Weak<AppState>>,
@@ -205,12 +205,12 @@ impl AppState {
             .unwrap_or_default();
         let http = reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(30))
-            .user_agent("lorelei/0.10")
+            .user_agent("kataru/0.10")
             .build()?;
         let llm_http = reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(240))
             .connect_timeout(std::time::Duration::from_secs(15))
-            .user_agent("lorelei/0.10")
+            .user_agent("kataru/0.10")
             .build()?;
         #[cfg(not(target_os = "android"))]
         let media_base = crate::media::MediaServer::start(data_dir.join("audio")).ok().map(|s| s.base);
@@ -1112,7 +1112,7 @@ pub struct AppInfo {
     pub selftest: bool,
     /// Where the web view should fetch audio (loopback, desktop only).
     pub media_base: Option<String>,
-    /// One-shot `lorelei://` launch URL captured at startup.
+    /// One-shot `kataru://` (or legacy `lorelei://`) launch URL captured at startup.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pending_url: Option<String>,
 }

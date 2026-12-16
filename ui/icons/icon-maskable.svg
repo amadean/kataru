@@ -1,18 +1,37 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <title>Lorelei</title>
-  <rect width="512" height="512" fill="#1D5C4B"/>
-  <g transform="translate(51.2 51.2) scale(0.8)">
-    <g transform="rotate(-5 256 250)">
-      <rect x="138" y="118" width="236" height="264" rx="26" fill="#0F3329" opacity=".35" transform="translate(0 14)"/>
-      <rect x="138" y="112" width="236" height="264" rx="26" fill="#E3EAE6"/>
-      <rect x="176" y="162" width="160" height="16" rx="8" fill="#47605A" opacity=".55"/>
-      <rect x="170" y="206" width="92" height="34" rx="9" fill="#A4CFBD"/>
-      <rect x="176" y="215" width="80" height="16" rx="8" fill="#0F3329"/>
-      <rect x="272" y="215" width="64" height="16" rx="8" fill="#47605A" opacity=".55"/>
-      <rect x="170" y="242" width="92" height="5" rx="2.5" fill="#0F3329"/>
-      <rect x="176" y="268" width="128" height="16" rx="8" fill="#47605A" opacity=".55"/>
-      <rect x="176" y="314" width="104" height="16" rx="8" fill="#47605A" opacity=".35"/>
-    </g>
-    <path d="M118 420c34-26 58-26 92 0s58 26 92 0 58-26 92 0" fill="none" stroke="#E3EAE6" stroke-width="20" stroke-linecap="round"/>
+  <title>Kataru</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#141210"/>
+      <stop offset="55%" stop-color="#1A1613"/>
+      <stop offset="100%" stop-color="#251F19"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="51%" r="30%">
+      <stop offset="0%" stop-color="#E8A24D" stop-opacity="0.46"/>
+      <stop offset="55%" stop-color="#C97E32" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#1A1613" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FAE0A2"/>
+      <stop offset="52%" stop-color="#EAB564"/>
+      <stop offset="100%" stop-color="#D4843B"/>
+    </linearGradient>
+    <linearGradient id="page" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F9F1DF"/>
+      <stop offset="100%" stop-color="#DFCFAF"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <circle cx="256" cy="260" r="144" fill="url(#glow)"/>
+  <g transform="translate(56.32 56.32) scale(0.78)">
+    <path d="M126 164 H104 A14 14 0 0 0 90 178 V348 A14 14 0 0 0 104 362 H208 C228 362 242 368 248 377 H264 C270 368 284 362 304 362 H408 A14 14 0 0 0 422 348 V178 A14 14 0 0 0 408 164 H386"
+          fill="none" stroke="url(#page)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M256 172 C226 142 178 134 128 136 A14 14 0 0 0 114 150 V320 A14 14 0 0 0 128 334 C178 332 226 340 256 368 C286 340 334 332 384 334 A14 14 0 0 0 398 320 V150 A14 14 0 0 0 384 136 C334 134 286 142 256 172 Z"
+          fill="none" stroke="url(#page)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="166" y="232" width="22" height="54" rx="11" fill="url(#gold)"/>
+    <rect x="206" y="210" width="22" height="98" rx="11" fill="url(#gold)"/>
+    <rect x="245" y="186" width="22" height="146" rx="11" fill="url(#gold)"/>
+    <rect x="284" y="210" width="22" height="98" rx="11" fill="url(#gold)"/>
+    <rect x="324" y="232" width="22" height="54" rx="11" fill="url(#gold)"/>
   </g>
 </svg>

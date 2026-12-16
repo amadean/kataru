@@ -6,7 +6,7 @@
 //! depends on Tauri.
 //!
 //! ```no_run
-//! use lorelei_lib::core::{engine::Engine, fish::FishClient, jobs::Jobs, store::Store};
+//! use kataru_lib::core::{engine::Engine, fish::FishClient, jobs::Jobs, store::Store};
 //! use std::sync::Arc;
 //!
 //! # async fn demo() -> anyhow::Result<()> {

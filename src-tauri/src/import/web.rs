@@ -27,7 +27,7 @@ use super::pdf::from_pdf;
 use super::text::{clean, from_markdown, from_text};
 
 pub const UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Safari/537.36";
-pub const BOT_UA: &str = "Lorelei/1.0 (self-hosted read-aloud app; https://github.com/amadean/lorelei)";
+pub const BOT_UA: &str = "Kataru/1.0 (read-aloud library; https://github.com/amadean/kataru)";
 
 /// Sites that ask for a descriptive agent and rate-limit browser-looking scrapers.
 const POLITE_HOSTS: &[&str] = &["wikipedia.org", "wikimedia.org", "wiktionary.org", "wikisource.org", "gutenberg.org", "arxiv.org"];

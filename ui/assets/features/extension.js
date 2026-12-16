@@ -72,7 +72,7 @@ async function addPage(box, query, host) {
 
   const spinner = h('span', { class: 'spin' });
   const status = h('p', { class: 'small muted', text: 'Reading the page. This takes a few seconds.' });
-  const head = h('h1', { class: 'h2', text: 'Adding to Lorelei' });
+  const head = h('h1', { class: 'h2', text: 'Adding to Kataru' });
   const more = h('div', { class: 'xext__row' });
   box.replaceChildren(h('section', { class: 'xext xext--add' },
     h('div', { class: 'xext__head' },
@@ -87,7 +87,7 @@ async function addPage(box, query, host) {
     status.className = 'import__err small';
     status.textContent = text;
     more.replaceChildren(
-      h('a', { class: 'key', href: '#/library' }, h('span', { text: 'Open Lorelei' })),
+      h('a', { class: 'key', href: '#/library' }, h('span', { text: 'Open Kataru' })),
       h('a', { class: 'key', href: '#/x/extension' }, h('span', { text: 'Bookmarklet' })));
   };
 
@@ -135,7 +135,7 @@ function installPage(box, host) {
   const dragLink = h('a', {
     class: 'key key--ink', href: code, draggable: 'true', id: 'extBookmarklet',
     title: 'Drag this link to your bookmarks bar',
-  }, icon('bookmark'), h('span', { text: 'Send to Lorelei' }));
+  }, icon('bookmark'), h('span', { text: 'Send to Kataru' }));
   dragLink.addEventListener('click', (e) => {
     e.preventDefault();
     toast('Drag this link to your bookmarks bar, then open it on any page.');
@@ -145,7 +145,7 @@ function installPage(box, host) {
   copy.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(code);
-      toast('Copied. Save it as a bookmark named Send to Lorelei.');
+      toast('Copied. Save it as a bookmark named Send to Kataru.');
     } catch (e) {
       codeBox.hidden = false;
       codeBox.value = code;
@@ -158,14 +158,14 @@ function installPage(box, host) {
 
   box.replaceChildren(h('section', { class: 'xext' },
     h('div', { class: 'xext__head' },
-      h('h1', { class: 'h2', text: 'Send pages to Lorelei' }),
+      h('h1', { class: 'h2', text: 'Send pages to Kataru' }),
       h('p', { class: 'muted xext__lede', text: 'Add the page you are reading to your library without leaving it. Chrome and Edge get a small extension; every other browser gets a bookmark.' })),
 
     h('div', { class: 'xext__col' },
       h('h3', { class: 'h3', text: 'Chrome and Edge' }),
       h('p', { class: 'small muted', text: 'Download the folder, unzip it, then open chrome://extensions, switch on Developer mode, choose Load unpacked and pick the unzipped folder. Right-click menus work on pages, links and selections as well as the toolbar button.' }),
       h('div', { class: 'xext__row' },
-        h('a', { class: 'key key--ink', href: '/download/lorelei-extension.zip', download: 'lorelei-extension.zip' },
+        h('a', { class: 'key key--ink', href: '/download/kataru-extension.zip', download: 'kataru-extension.zip' },
           icon('download'), h('span', { text: 'Download the extension' })),
         size),
 

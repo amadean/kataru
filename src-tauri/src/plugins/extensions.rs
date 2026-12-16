@@ -1546,7 +1546,7 @@ fn parse_repo_manifest(raw: &[u8], repo_url: &str, requested_kind: &str) -> Resu
         return Ok((host_label(repo_url), kind.into(), entries));
     }
 
-    Err("Unrecognised repository format. Provide an LNReader plugins.min.json, a Lorelei JSON catalog, or an OPDS feed.".into())
+    Err("Unrecognised repository format. Provide an LNReader plugins.min.json, a Kataru JSON catalog, or an OPDS feed.".into())
 }
 
 fn host_label(url: &str) -> String {
