@@ -609,7 +609,7 @@ export default function init(host) {
     draw();
   }
 
-  host.add('views', { id: 'notebook', title: 'Notes', nav: 'Notes', order: 30, render: renderNotebook });
+  host.add('views', { id: 'notebook', title: 'Notes', nav: 'Notes', secondary: true, order: 30, render: renderNotebook });
 
   // ---------------------------------------------------------------- wiring
 

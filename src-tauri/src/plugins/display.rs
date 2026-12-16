@@ -1,4 +1,4 @@
-//! Reading display: text size, spacing, measure, font, highlight, focus and listen-only.
+//! Reading display: surface theme, text size, spacing, measure, font, highlight, focus and listen-only.
 //!
 //! Port of `ref-python/features/display.py`. Everything here is a small, validated set of
 //! reading preferences kept in the app's own key/value store (`kit.kv_get`/`kv_set`). The web
@@ -29,6 +29,7 @@ const ALIGN: [&str; 2] = ["left", "justify"];
 const FONTS: [&str; 2] = ["ui", "book"]; // Switzer (UI) or Gambetta (book)
 const HIGHLIGHTS: [&str; 4] = ["mark", "underline", "sentence", "none"];
 const COLORS: [&str; 3] = ["mark", "accent", "ink"]; // tokens from the app's theme palette
+const SURFACES: [&str; 6] = ["auto", "daylight", "paper", "sage", "dusk", "oled"];
 const FLAGS: [&str; 2] = ["focus", "listen"];
 
 pub fn plugin() -> Plugin {
@@ -67,6 +68,7 @@ fn choices(key: &str) -> Option<&'static [&'static str]> {
         "font" => Some(&FONTS),
         "hl" => Some(&HIGHLIGHTS),
         "color" => Some(&COLORS),
+        "surface" => Some(&SURFACES),
         _ => None,
     }
 }
@@ -81,6 +83,7 @@ fn defaults() -> Map<String, Value> {
     out.insert("font".into(), json!("ui"));
     out.insert("hl".into(), json!("mark"));
     out.insert("color".into(), json!("mark"));
+    out.insert("surface".into(), json!("auto"));
     out.insert("focus".into(), json!(false));
     out.insert("listen".into(), json!(false));
     out
@@ -104,7 +107,13 @@ fn options() -> Map<String, Value> {
         "measure".into(),
         Value::Array(MEASURES.iter().enumerate().map(|(i, (label, value))| json!({"v": i + 1, "label": label, "value": value})).collect()),
     );
-    let tables: [(&str, &[&str]); 4] = [("align", &ALIGN), ("font", &FONTS), ("hl", &HIGHLIGHTS), ("color", &COLORS)];
+    let tables: [(&str, &[&str]); 5] = [
+        ("align", &ALIGN),
+        ("font", &FONTS),
+        ("hl", &HIGHLIGHTS),
+        ("color", &COLORS),
+        ("surface", &SURFACES),
+    ];
     for (key, list) in tables {
         out.insert(key.into(), json!(list));
     }
@@ -265,6 +274,7 @@ mod tests {
         assert_eq!(opts["font"], json!(["ui", "book"]));
         assert_eq!(opts["hl"], json!(["mark", "underline", "sentence", "none"]));
         assert_eq!(opts["color"], json!(["mark", "accent", "ink"]));
+        assert_eq!(opts["surface"], json!(["auto", "daylight", "paper", "sage", "dusk", "oled"]));
     }
 
     #[tokio::test]
@@ -292,11 +302,32 @@ mod tests {
     async fn put_full_roundtrip() {
         let (_dir, kit) = kit();
         let want = json!({"size": 5, "line": 4, "para": 3, "measure": 4, "align": "justify",
-                          "font": "book", "hl": "sentence", "color": "ink", "focus": true, "listen": true});
+                          "font": "book", "hl": "sentence", "color": "ink", "surface": "paper",
+                          "focus": true, "listen": true});
         let (status, out) = put(&kit, want.clone()).await;
         assert_eq!(status, 200, "{out}");
         assert_eq!(out["prefs"], want);
         assert_eq!(get(&kit).await["prefs"], want);
+    }
+
+    #[tokio::test]
+    async fn surface_roundtrip_and_validation() {
+        let (_dir, kit) = kit();
+        assert_eq!(get(&kit).await["prefs"]["surface"], "auto");
+        for surface in ["daylight", "paper", "sage", "dusk", "oled", "auto"] {
+            let (status, out) = put(&kit, json!({"surface": surface})).await;
+            assert_eq!(status, 200, "{surface} -> {out}");
+            assert_eq!(out["prefs"]["surface"], surface);
+            assert_eq!(get(&kit).await["prefs"]["surface"], surface);
+        }
+        assert_eq!(put(&kit, json!({"surface": "oled"})).await.0, 200);
+        for bad in [json!("sepia"), json!("light"), json!("dark"), json!(""), json!(123), json!(null), json!(true)] {
+            let (status, out) = put(&kit, json!({"surface": bad})).await;
+            assert_eq!(status, 422, "{bad} -> {out}");
+            let detail = out["detail"].as_str().unwrap_or("");
+            assert!(detail.contains("surface") && detail.contains("oled"), "{detail}");
+            assert_eq!(get(&kit).await["prefs"]["surface"], "oled");
+        }
     }
 
     #[tokio::test]
@@ -326,6 +357,7 @@ mod tests {
             json!({"line": 9}), json!({"para": -1}), json!({"measure": 2.5}),
             json!({"align": "center"}), json!({"align": ""}), json!({"font": "comic"}), json!({"font": 1}),
             json!({"hl": "bionic"}), json!({"hl": null}), json!({"color": "purple"}),
+            json!({"surface": "sepia"}), json!({"surface": 42}),
             json!({"focus": "yes"}), json!({"focus": 1}), json!({"listen": null}),
             json!({"nope": 1}), json!({"size ": 2}),
         ];
@@ -361,7 +393,7 @@ mod tests {
         let (_dir, kit) = kit();
         let rt = tokio::runtime::Runtime::new().unwrap();
         let key = prop::sample::select(vec![
-            "size", "line", "para", "measure", "align", "font", "hl", "color", "focus", "listen", "nope", "size ",
+            "size", "line", "para", "measure", "align", "font", "hl", "color", "surface", "focus", "listen", "nope", "size ",
         ]);
         let val = prop_oneof![
             Just(Value::Null),
@@ -385,6 +417,7 @@ mod tests {
                     let p = &out["prefs"];
                     prop_assert!([1, 2, 3, 4, 5].contains(&p["size"].as_i64().unwrap_or(-1)));
                     prop_assert!(["mark", "underline", "sentence", "none"].contains(&p["hl"].as_str().unwrap_or("")));
+                    prop_assert!(["auto", "daylight", "paper", "sage", "dusk", "oled"].contains(&p["surface"].as_str().unwrap_or("")));
                 }
                 Ok(())
             })
@@ -394,13 +427,14 @@ mod tests {
     #[tokio::test]
     async fn prefs_survive_a_reload() {
         let (dir, kit) = kit();
-        put(&kit, json!({"size": 4, "font": "book", "listen": true})).await;
+        put(&kit, json!({"size": 4, "font": "book", "surface": "daylight", "listen": true})).await;
         drop(kit);
         let state = AppState::new(dir.path().to_path_buf()).unwrap().into_shared();
         let kit = Kit::new(state);
         let p = get(&kit).await["prefs"].clone();
         assert_eq!(p["size"], 4);
         assert_eq!(p["font"], "book");
+        assert_eq!(p["surface"], "daylight");
         assert_eq!(p["listen"], true);
     }
 
@@ -430,7 +464,7 @@ mod tests {
         kit.with_db(|c| {
             c.execute(
                 "insert or replace into settings (k, v) values ('display:prefs', ?1)",
-                [r#"{"size": 99, "align": "sideways", "focus": true, "hl": "underline"}"#],
+                [r#"{"size": 99, "align": "sideways", "surface": "sepia", "focus": true, "hl": "underline"}"#],
             )
             .map(|_| ())
         })
@@ -438,6 +472,7 @@ mod tests {
         let p = get(&kit).await["prefs"].clone();
         assert_eq!(p["size"], 3);
         assert_eq!(p["align"], "left");
+        assert_eq!(p["surface"], "auto");
         assert_eq!(p["focus"], true);
         assert_eq!(p["hl"], "underline");
     }

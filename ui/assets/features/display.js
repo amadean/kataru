@@ -1,13 +1,18 @@
-// Reading display: the "Aa" text sheet, focus mode and listen-only mode.
+// Reading display: the "Aa" appearance sheet, reading surfaces, focus mode and listen-only mode.
 //
 // Every preference becomes a class, a data attribute or a custom property on
-// <html>; display.css scopes those to .view--reader so no other page changes.
-// The server owns the step tables (/api/display/prefs), so the sheet, the CSS and
-// the tests all read the same numbers.
-import { DEFAULTS, LOCAL_OPTIONS } from './display-prefs.js';
+// <html>; display.css scopes those to body[data-view="reader"] / .view--reader so no
+// other page changes. The server owns the step tables (/api/display/prefs), so the
+// sheet, the CSS and the tests all read the same numbers.
+import { DEFAULTS, LOCAL_OPTIONS, SURFACES, applyDisplayPrefs } from './display-prefs.js';
 
 const LS = 'lorelei-display';
 const HL = 'rd-sentence';
+const FALLBACK_TINTS = {
+  epub: '#1D5C4B', pdf: '#5E5436', docx: '#33546B', txt: '#4D6658', md: '#4D6658',
+  html: '#2F6670', url: '#2F6670', image: '#5B5266', paste: '#466B55',
+  podcast: '#173F35', audiobook: '#274A5A', gutenberg: '#3F5A4C',
+};
 
 export default function init(host) {
   const { h, icon, makeSheet, openSheet, toast, $ } = host.ui;
@@ -15,34 +20,21 @@ export default function init(host) {
   const D = { prefs: { ...DEFAULTS }, options: LOCAL_OPTIONS, el: null };
   const C = {};                       // sheet controls by setting name
   let now = null;                     // the listen-only card
+  let nowDocKey = '';                 // tracks rendered cover in listen-only card
   let saveT = 0, pending = {};
 
   // ---------------------------------------------------------------- apply
 
-  function value(key, step) {
-    const table = (D.options && D.options[key]) || LOCAL_OPTIONS[key];
-    const i = Math.min(table.length, Math.max(1, Number(step) || 1)) - 1;
-    return table[i].value;
-  }
-
-  function apply(p, opts) {
+  function apply(p, opts, { persist = true } = {}) {
     if (opts) D.options = opts;
-    D.prefs = { ...DEFAULTS, ...p };
-    root.style.setProperty('--rd-size', `${value('size', D.prefs.size)}px`);
-    root.style.setProperty('--rd-lh', String(value('line', D.prefs.line)));
-    root.style.setProperty('--rd-gap', `${value('para', D.prefs.para)}px`);
-    root.style.setProperty('--rd-measure', `${value('measure', D.prefs.measure)}px`);
-    root.dataset.rdAlign = D.prefs.align;
-    root.dataset.rdFont = D.prefs.font;
-    root.dataset.rdHl = D.prefs.hl;
-    root.dataset.rdColor = D.prefs.color;
-    root.classList.toggle('rd-focus', !!D.prefs.focus);
-    root.classList.toggle('rd-listen', !!D.prefs.listen);
+    D.prefs = applyDisplayPrefs(p, D.options, root);
     if (now) now.hidden = !D.prefs.listen;
     paintSheet();
     paintNow();
     paintSentence();
-    try { localStorage.setItem(LS, JSON.stringify(D.prefs)); } catch { /* private mode */ }
+    if (persist) {
+      try { localStorage.setItem(LS, JSON.stringify(D.prefs)); } catch { /* private mode */ }
+    }
   }
 
   let touched = false;
@@ -74,6 +66,39 @@ export default function init(host) {
     const table = D.options[key] || LOCAL_OPTIONS[key];
     const v = Math.min(table.length, Math.max(1, (D.prefs[key] || 1) + d));
     if (v !== D.prefs[key]) set({ [key]: v });
+  }
+
+  function surfaceSwatches() {
+    const group = h('div', { class: 'disp-surfaces', role: 'radiogroup', 'aria-label': 'Reading surface' });
+    for (const s of SURFACES) {
+      const circle = h('span', { class: 'disp-surface__swatch', 'aria-hidden': 'true' },
+        h('span', { class: 'disp-surface__dot' }));
+      const b = h('button', {
+        class: 'disp-surface',
+        type: 'button',
+        role: 'radio',
+        'aria-checked': 'false',
+        'aria-label': `Reading surface: ${s.label}`,
+        dataset: { s: s.id },
+      }, circle, h('span', { class: 'disp-surface__label', text: s.label }));
+      b.addEventListener('click', () => set({ surface: s.id }));
+      group.append(b);
+    }
+    group.addEventListener('keydown', (e) => {
+      if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+      const btns = [...group.querySelectorAll('.disp-surface')];
+      const idx = btns.indexOf(document.activeElement);
+      if (idx < 0) return;
+      e.preventDefault();
+      const dir = (e.key === 'ArrowRight' || e.key === 'ArrowDown') ? 1 : -1;
+      const next = btns[(idx + dir + btns.length) % btns.length];
+      next.focus();
+      set({ surface: next.dataset.s });
+    });
+    C.surface = { group };
+    return h('div', { class: 'disp-field' },
+      h('span', { class: 'disp-field__l', text: 'Reading surface' }),
+      group);
   }
 
   function stepper(key, label) {
@@ -121,17 +146,19 @@ export default function init(host) {
 
   function build() {
     if (D.el) return D.el;
-    const el = makeSheet('displaySheet', 'Text');
+    const el = makeSheet('displaySheet', 'Appearance');
     const preview = h('div', { class: 'disp-preview', 'aria-hidden': 'true' },
       h('p', { class: 'disp-sample' }, 'The river ran under the bridge all night and the town slept above it.'),
       h('p', { class: 'disp-sample' }, 'By morning the water had dropped and the stones were warm again.'));
     const reset = h('button', { class: 'key key--wide', type: 'button', text: 'Reset to default' });
     reset.addEventListener('click', () => set({ ...DEFAULTS }));
-    el.body.append(preview,
+    el.body.append(
+      surfaceSwatches(),
+      preview,
       stepper('size', 'Text size'), stepper('line', 'Line spacing'),
       stepper('para', 'Paragraph spacing'), stepper('measure', 'Measure width'),
       chooser('align', 'Alignment', [['left', 'Left'], ['justify', 'Justified']]),
-      chooser('font', 'Font', [['ui', 'Switzer'], ['book', 'Gambetta']]),
+      chooser('font', 'Font', [['ui', 'Switzer Sans'], ['book', 'Editorial Serif']]),
       chooser('hl', 'Highlight', [['mark', 'Word mark'], ['underline', 'Underline'], ['sentence', 'Sentence'], ['none', 'None']]),
       swatches(),
       toggle('focus', 'Focus mode', 'Dim everything but the paragraph being read'),
@@ -144,6 +171,11 @@ export default function init(host) {
   function paintSheet() {
     if (!D.el) return;
     const p = D.prefs;
+    if (C.surface) {
+      for (const b of C.surface.group.querySelectorAll('.disp-surface')) {
+        b.setAttribute('aria-checked', String(b.dataset.s === p.surface));
+      }
+    }
     for (const key of ['size', 'line', 'para', 'measure']) {
       const c = C[key];
       if (!c) continue;
@@ -178,15 +210,58 @@ export default function init(host) {
 
   // ---------------------------------------------------------------- listen only
 
+  function setAmbientFromCover(target, doc, coverEl) {
+    if (!target) return;
+    const tcBg = coverEl && coverEl.style ? coverEl.style.getPropertyValue('--tc-bg').trim() : '';
+    const fallback = tcBg || FALLBACK_TINTS[doc && doc.kind] || '';
+    if (fallback) target.style.setProperty('--ambient', fallback);
+    else target.style.removeProperty('--ambient');
+
+    if (!coverEl || coverEl.tagName !== 'IMG') return;
+    const sample = () => {
+      try {
+        const nw = coverEl.naturalWidth, nh = coverEl.naturalHeight;
+        if (!nw || !nh) return;
+        const cv = document.createElement('canvas');
+        cv.width = 12; cv.height = 12;
+        const ctx = cv.getContext('2d', { willReadFrequently: true });
+        if (!ctx) return;
+        ctx.drawImage(coverEl, 0, 0, 12, 12);
+        const data = ctx.getImageData(0, 0, 12, 12).data;
+        let r = 0, g = 0, b = 0, n = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i + 3] < 128) continue;
+          const pr = data[i], pg = data[i + 1], pb = data[i + 2];
+          const lum = 0.2126 * pr + 0.7152 * pg + 0.0722 * pb;
+          if (lum < 24 || lum > 235) continue;
+          r += pr; g += pg; b += pb; n++;
+        }
+        if (n > 0) {
+          target.style.setProperty('--ambient', `rgb(${Math.round(r / n)}, ${Math.round(g / n)}, ${Math.round(b / n)})`);
+        }
+      } catch {
+        /* Cross-origin cover without CORS headers: keep the fallback tint. */
+      }
+    };
+    if (coverEl.complete && coverEl.naturalWidth) sample();
+    else coverEl.addEventListener('load', sample, { once: true });
+  }
+
   function ensureNow() {
     if (now) return now;
     const page = document.getElementById('page');
     if (!page) return null;
+    const showTextBtn = h('button', { class: 'key chip disp-now__btn', type: 'button', text: 'Show text' });
+    showTextBtn.addEventListener('click', () => set({ listen: false }));
+    const lookBtn = h('button', { class: 'key chip disp-now__btn', type: 'button', text: 'Appearance' });
+    lookBtn.addEventListener('click', () => open());
     now = h('section', { class: 'disp-now', id: 'dispNow', 'aria-label': 'Now playing', hidden: true },
+      h('div', { class: 'disp-now__art', 'aria-hidden': 'true' }),
       h('h2', { class: 'disp-now__t' }),
       h('p', { class: 'disp-now__c small muted' }),
       h('div', { class: 'disp-now__bar', 'aria-hidden': 'true' }, h('i')),
-      h('p', { class: 'disp-now__s small muted', 'aria-live': 'polite' }));
+      h('p', { class: 'disp-now__s small muted', 'aria-live': 'polite' }),
+      h('div', { class: 'disp-now__actions' }, showTextBtn, lookBtn));
     page.append(now);
     now.hidden = !D.prefs.listen;
     return now;
@@ -199,6 +274,16 @@ export default function init(host) {
     if (!doc) { now.hidden = true; return; }
     now.hidden = !D.prefs.listen;
     if (!D.prefs.listen) return;
+    const docKey = `${doc.id || ''}:${doc.cover || ''}:${doc.title || ''}`;
+    if (docKey !== nowDocKey) {
+      nowDocKey = docKey;
+      const art = now.querySelector('.disp-now__art');
+      if (art && host.ui.cover) {
+        const cv = host.ui.cover(doc, 'cover disp-now__cover');
+        art.replaceChildren(cv);
+        setAmbientFromCover(now, doc, cv);
+      }
+    }
     now.querySelector('.disp-now__t').textContent = doc.title || '';
     const ch = R.chapters && R.chapters[R.chap];
     const chap = ch && ch.title && ch.title !== doc.title ? ch.title : '';
@@ -279,7 +364,7 @@ export default function init(host) {
   // ---------------------------------------------------------------- wiring
 
   host.add('readerButtons', {
-    id: 'display', label: 'Text settings', sub: 'Size, spacing, focus, listen only', icon: 'text', order: 10,
+    id: 'display', label: 'Text settings', sub: 'Surface, size, spacing, focus, listen only', icon: 'text', order: 10,
     when: ({ doc }) => !!doc,
     run: () => open(),
     // The icon set has a single "T" for type; the reader wants the familiar "Aa".
@@ -299,10 +384,15 @@ export default function init(host) {
   }
 
   ensureNow();
+  let hydratedLocal = false;
   try {
     const cached = JSON.parse(localStorage.getItem(LS) || 'null');
-    if (cached && typeof cached === 'object') apply({ ...DEFAULTS, ...cached });
+    if (cached && typeof cached === 'object') {
+      apply({ ...DEFAULTS, ...cached });
+      hydratedLocal = true;
+    }
   } catch { /* ignore a bad mirror */ }
+  if (!hydratedLocal) apply(DEFAULTS, LOCAL_OPTIONS, { persist: false });
 
   (async () => {
     try {
@@ -316,6 +406,7 @@ export default function init(host) {
   window.LoreleiDisplay = {
     prefs: () => ({ ...D.prefs }),
     apply: (p) => apply(p),
+    set: (patch) => set(patch),
     open,
     repaint: () => { ensureNow(); paintNow(); paintSentence(); },
     why: () => D.why,

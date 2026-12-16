@@ -8,18 +8,36 @@
 // Streamlined listening flow:
 //   * 1-tap "Listen now": fetches Chapter 1 (or any chosen chapter #) immediately, opens Reader
 //     with autoplay, and quietly streams the next chapters ahead in the background.
+//   * Private WTR-Lab mode: optional per-novel on-the-fly chapter translation via your AI endpoint.
+//   * Commute offline batching: +10 / +25 / +50 chapters + offline audio pre-voicing into SQLite.
+//   * 1-tap deep-link repo install (`lorelei://add-repo?url=...` & `#/x/extensions?add_repo=...`).
 //   * Start at any chapter / Jump to any chapter inside the Reader TOC (loads on demand).
-//   * Unified All-sources search + paste any novel or repo URL directly in the search bar.
-//   * Live Webnovels cover rail directly on Discover.
-//   * Zero-gap continuation when reaching the end of loaded chapters during binge listening.
+//   * Unified All-sources search + paste any novel or repo URL directly in the search bar or ⌘K.
 
 const API = '/api/extensions';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const SHELF_TTL_MS = 5 * 60 * 1000;
+const SILENT_SYNC_STALE_SEC = 6 * 3600;
 const POPULAR_HINTS = [
   'royalroad', 'scribblehub', 'novelfire', 'novelbin', 'readnovelfull', 'ranobes',
   'wtr-lab', 'wtrlab', 'lightnovelpub', 'lightnovelworld', 'freewebnovel', 'boxnovel',
   'novelbuddy', 'novelfull', 'allnovel', 'wuxiaworld',
+];
+const TRANSLATE_LANGS = [
+  ['', 'Off'],
+  ['en', 'English (en)'],
+  ['es', 'Spanish (es)'],
+  ['fr', 'French (fr)'],
+  ['de', 'German (de)'],
+  ['pt', 'Portuguese (pt)'],
+  ['ja', 'Japanese (ja)'],
+  ['zh', 'Chinese (zh)'],
+  ['ko', 'Korean (ko)'],
+  ['ru', 'Russian (ru)'],
+  ['ar', 'Arabic (ar)'],
+  ['hi', 'Hindi (hi)'],
+  ['id', 'Indonesian (id)'],
+  ['vi', 'Vietnamese (vi)'],
 ];
 
 // ---------------------------------------------------------------- Sandboxed LNReader Worker Runtime
@@ -508,6 +526,7 @@ export default function init(host) {
     autoStreaming: new Map(), // docId -> in-flight Promise
     coverCache: new Map(),
     workers: new Map(),
+    silentSyncDone: false,
   };
 
   // ---- Sandboxed LNReader JS Worker Pool ----
@@ -602,8 +621,49 @@ export default function init(host) {
   const langLabel = (code) => ({
     all: 'All languages', en: 'English', ja: 'Japanese', zh: 'Chinese', ko: 'Korean',
     es: 'Spanish', fr: 'French', pt: 'Portuguese', ru: 'Russian', id: 'Indonesian',
-    ar: 'Arabic', vi: 'Vietnamese', de: 'German', tr: 'Turkish',
+    ar: 'Arabic', vi: 'Vietnamese', de: 'German', tr: 'Turkish', hi: 'Hindi',
   }[code] || String(code || '').toUpperCase());
+
+  function makeTranslateSelect(currentVal = '') {
+    const cur = String(currentVal || '').trim().toLowerCase();
+    const sel = h('select', { class: 'well ext__select', 'aria-label': 'Auto-translate chapters' },
+      ...TRANSLATE_LANGS.map(([code, label]) =>
+        h('option', { value: code, text: label, selected: code === cur })));
+    sel.value = cur;
+    return sel;
+  }
+
+  function clearHashQuery() {
+    const hStr = location.hash || '#/x/extensions';
+    const qAt = hStr.indexOf('?');
+    if (qAt < 0) return;
+    const cleanHash = hStr.slice(0, qAt);
+    try {
+      history.replaceState(null, '', location.pathname + location.search + cleanHash);
+    } catch {
+      location.hash = cleanHash;
+    }
+  }
+
+  async function copyText(str) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(str);
+        return true;
+      }
+    } catch { /* fallback below */ }
+    try {
+      const ta = h('textarea', { value: str, readonly: true, style: 'position:fixed;opacity:0;pointer-events:none' });
+      ta.value = str;
+      document.body.append(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  }
 
   function coverEl(item, sourceId, cls = 'ext__cover') {
     const fallback = tcover({ id: item.url || item.title, title: item.title, author: item.author, kind: 'url' }, cls);
@@ -627,8 +687,8 @@ export default function init(host) {
     return box;
   }
 
-  async function waitJob(jobId, onDetail) {
-    for (let i = 0; i < 240; i++) {
+  async function waitJob(jobId, onDetail, maxPolls = 240) {
+    for (let i = 0; i < maxPolls; i++) {
       const j = await api.get(`/api/jobs/${enc(jobId)}`);
       if (onDetail) onDetail(j);
       if (j.status === 'done') return String(j.result || '');
@@ -753,6 +813,27 @@ export default function init(host) {
     }
   }
 
+  // Stateless cross-source search (shared by Browse global search & ⌘K Command Palette).
+  async function searchAll(rawQ) {
+    const q = String(rawQ || '').trim();
+    if (!q) return { query: '', groups: [] };
+    await ensureMeta();
+    const rustPromise = api.get(`${API}/search?q=${enc(q)}`).then((r) => r.groups || []).catch(() => []);
+    const lnSources = S.sources.filter((s) => s.enabled && s.kind === 'lnreader');
+    const lnPromises = lnSources.map(async (src) => {
+      try {
+        const r = await callWorker(src.id, 'search', { q, page: 1 });
+        return { source: src, items: r.items || [], error: null };
+      } catch (e) {
+        return { source: src, items: [], error: e.message };
+      }
+    });
+    const [rustGroups, lnGroups] = await Promise.all([rustPromise, Promise.all(lnPromises)]);
+    const all = [...rustGroups, ...lnGroups];
+    all.sort((a, b) => ((b.items && b.items.length) ? 1 : 0) - ((a.items && a.items.length) ? 1 : 0));
+    return { query: q, groups: all };
+  }
+
   async function runGlobalSearch() {
     const q = S.searchQ.trim();
     if (!q) { return runBrowse({ page: 1 }); }
@@ -762,21 +843,8 @@ export default function init(host) {
     S.error = '';
     paint();
     try {
-      const rustPromise = api.get(`${API}/search?q=${enc(q)}`).then((r) => r.groups || []).catch(() => []);
-      const lnSources = S.sources.filter((s) => s.enabled && s.kind === 'lnreader');
-      const lnPromises = lnSources.map(async (src) => {
-        try {
-          const r = await callWorker(src.id, 'search', { q, page: 1 });
-          return { source: src, items: r.items || [], error: null };
-        } catch (e) {
-          return { source: src, items: [], error: e.message };
-        }
-      });
-      const [rustGroups, lnGroups] = await Promise.all([rustPromise, Promise.all(lnPromises)]);
-      // Put groups with actual matches first so listeners don't scroll past empty hits.
-      const all = [...rustGroups, ...lnGroups];
-      all.sort((a, b) => ((b.items && b.items.length) ? 1 : 0) - ((a.items && a.items.length) ? 1 : 0));
-      S.groups = all;
+      const res = await searchAll(q);
+      S.groups = res.groups || [];
     } catch (e) {
       S.error = e.message;
     } finally {
@@ -785,11 +853,71 @@ export default function init(host) {
     }
   }
 
-  // ---- Smart URL Paste Resolver ----
+  // ---- Deep-Link 1-Tap Repo Install & Smart URL Paste Resolver ----
+
+  function openDeepLinkRepoSheet(repoUrl) {
+    const sheet = makeSheet('extDeepLinkSheet', 'Add catalog repository', { small: true });
+    sheet.head.textContent = 'Add catalog repository';
+    let hostLabel = '';
+    try { hostLabel = new URL(repoUrl).host; } catch { hostLabel = repoUrl; }
+    const errEl = h('p', { class: 'small import__err', hidden: true });
+    const addBtn = h('button', { class: 'key key--ink key--wide', type: 'button' },
+      icon('plus'), h('span', { text: 'Add catalog repository' }));
+    const cancelBtn = h('button', {
+      class: 'key key--wide', type: 'button', text: 'Cancel',
+      onclick: () => { clearHashQuery(); closeSheet(sheet.el); },
+    });
+
+    addBtn.addEventListener('click', async () => {
+      addBtn.disabled = true;
+      cancelBtn.disabled = true;
+      errEl.hidden = true;
+      addBtn.textContent = 'Adding catalog…';
+      try {
+        const added = await api.post(`${API}/repos`, { url: repoUrl });
+        await loadAllMeta();
+        clearHashQuery();
+        closeSheet(sheet.el);
+        toast(`Added ${added.repo.name} (${added.repo.count} sources)`);
+        S.tab = added.repo.kind === 'opds' ? 'browse' : 'repos';
+        paint();
+        openRepoCatalog(added.repo);
+      } catch (e) {
+        errEl.textContent = e.message || 'Could not add that repository.';
+        errEl.hidden = false;
+        addBtn.disabled = false;
+        cancelBtn.disabled = false;
+        addBtn.replaceChildren(icon('plus'), h('span', { text: 'Add catalog repository' }));
+      }
+    });
+
+    sheet.body.replaceChildren(
+      h('p', { class: 'small muted', text: 'Confirm adding this third-party webnovel or OPDS catalog repository to Lorelei:' }),
+      h('p', { class: 'ext__row-title' },
+        h('span', { text: hostLabel || 'Repository' }),
+        h('span', { class: 'ext__badge', text: '1-tap link' })),
+      h('p', { class: 'ext__deeplink-url', text: repoUrl }),
+      errEl,
+      h('div', { class: 'ext__foot' }, addBtn, cancelBtn));
+    openSheet(sheet.el);
+  }
 
   async function handleUrlPaste(rawUrl) {
     const url = String(rawUrl || '').trim();
     if (!url) return;
+    if (/^lorelei:\/\//i.test(url)) {
+      try {
+        const parsed = new URL(url.replace(/^lorelei:\/\//i, 'https://'));
+        const hName = (parsed.hostname || '').toLowerCase();
+        if (hName === 'add-repo' || hName === 'add_repo' || hName === 'repo') {
+          const target = (parsed.searchParams.get('url') || parsed.searchParams.get('repo') || '').trim();
+          if (isHttpUrl(target)) { openDeepLinkRepoSheet(target); return; }
+        } else if (hName === 'open') {
+          const target = (parsed.searchParams.get('url') || '').trim();
+          if (isHttpUrl(target)) return handleUrlPaste(target);
+        }
+      } catch { /* fall through */ }
+    }
     await ensureMeta();
     try {
       const res = await api.post(`${API}/resolve-url`, { url });
@@ -886,7 +1014,7 @@ export default function init(host) {
 
   // ---- Instant 1-Tap Listen & On-Demand Chapter Jump ----
 
-  async function startListening(detail, src, { startIndex = 0, stripTl = true, stripStats = false, autoQueue = true, onStatus, sheetEl } = {}) {
+  async function startListening(detail, src, { startIndex = 0, stripTl = true, stripStats = false, autoQueue = true, translateLang = '', onStatus, sheetEl } = {}) {
     const existing = findLibraryNovel(detail.url);
     if (existing) {
       if (sheetEl) closeSheet(sheetEl);
@@ -901,13 +1029,13 @@ export default function init(host) {
     const total = detail.chapters.length;
     const idx = Math.max(0, Math.min(startIndex, Math.max(0, total - 1)));
     const ch = detail.chapters[idx];
-    if (onStatus) onStatus(`Opening ${ch ? ch.title : `Chapter ${idx + 1}`}…`);
+    if (onStatus) onStatus(translateLang ? `Opening & translating ${ch ? ch.title : `Chapter ${idx + 1}`}…` : `Opening ${ch ? ch.title : `Chapter ${idx + 1}`}…`);
 
     let docId;
     if (src.kind === 'lnreader') {
       const r = await callWorker(src.id, 'chapter', { url: ch.url, path: ch.path || ch.url });
       if (!r || !r.html) throw new Error('That chapter returned no readable text.');
-      if (onStatus) onStatus('Starting audio…');
+      if (onStatus) onStatus(translateLang ? 'Translating & starting audio…' : 'Starting audio…');
       const saved = await api.post(`${API}/novels/add`, {
         source_id: src.id,
         novel_url: detail.url,
@@ -920,6 +1048,7 @@ export default function init(host) {
         tts_strip_tl: stripTl,
         tts_strip_stats: stripStats,
         auto_queue: autoQueue,
+        translate_lang: translateLang || '',
       });
       docId = saved.doc_id || (saved.doc && saved.doc.id);
     } else {
@@ -937,6 +1066,7 @@ export default function init(host) {
         tts_strip_tl: stripTl,
         tts_strip_stats: stripStats,
         auto_queue: autoQueue,
+        translate_lang: translateLang || '',
       });
       docId = saved.doc_id || (saved.doc && saved.doc.id);
     }
@@ -1077,6 +1207,7 @@ export default function init(host) {
     const existing = findLibraryNovel(detail.url);
     const total = (detail.chapters || []).length;
 
+    const trSelect = makeTranslateSelect('');
     const stripTl = h('input', { class: 'switch', type: 'checkbox', checked: true });
     const stripStats = h('input', { class: 'switch', type: 'checkbox', checked: false });
     const autoQueue = h('input', { class: 'switch', type: 'checkbox', checked: true });
@@ -1119,6 +1250,7 @@ export default function init(host) {
             stripTl: stripTl.checked,
             stripStats: stripStats.checked,
             autoQueue: autoQueue.checked,
+            translateLang: trSelect.value,
             onStatus: setBusy,
             sheetEl: sheet.el,
           });
@@ -1159,8 +1291,9 @@ export default function init(host) {
       prog);
 
     const cleanupDetails = h('details', { class: 'ext__adv' },
-      h('summary', { text: 'Audio cleanup & auto-queue (smart defaults on)' }),
+      h('summary', { text: 'Audio cleanup, auto-translate & auto-queue' }),
       h('div', { class: 'ext__adv-body' },
+        h('label', { class: 'row' }, h('span', {}, 'Auto-translate chapters', h('span', { class: 'small muted', text: 'Translate chapters on the fly with your AI model' })), trSelect),
         h('label', { class: 'row' }, h('span', {}, 'Strip translator & Patreon notes', h('span', { class: 'small muted', text: 'Removes site watermarks and plugs' })), stripTl),
         h('label', { class: 'row' }, h('span', {}, 'Skip LitRPG stat boxes aloud', h('span', { class: 'small muted', text: 'Visible on screen, skipped by voice' })), stripStats),
         h('label', { class: 'row' }, h('span', {}, 'Auto-queue new chapters', h('span', { class: 'small muted', text: 'Adds releases to Up next' })), autoQueue)));
@@ -1214,9 +1347,9 @@ export default function init(host) {
       tocList);
   }
 
-  // ---- Background Stream, Sync & Migrate ----
+  // ---- Background Stream, Batch Commute Offline, Pre-Voice, Sync & Migrate ----
 
-  function loadMoreForDoc(docId, { count = 5, fromIndex = null, fast = false, silent = false } = {}) {
+  function loadMoreForDoc(docId, { count = 5, fromIndex = null, fast = false, silent = false, onStatus = null } = {}) {
     if (S.autoStreaming.has(docId)) return S.autoStreaming.get(docId);
     const p = (async () => {
       try {
@@ -1226,34 +1359,63 @@ export default function init(host) {
         if (!src) throw new Error('Source not installed. Migrate this novel to another source.');
         const startFrom = fromIndex != null ? fromIndex : (nv.next_index ?? 0);
         const unloaded = (nv.chapters || []).filter((c) => !c.loaded && c.index >= startFrom).slice(0, count);
-        if (!unloaded.length) return { added: 0, doc_chap: null };
-
-        if (src.kind === 'lnreader') {
-          const htmls = [];
-          for (const ch of unloaded) {
-            try {
-              const r = await callWorker(src.id, 'chapter', { url: ch.url, path: ch.url });
-              if (r && r.html) htmls.push({ index: ch.index, title: ch.title, html: r.html });
-            } catch { /* skip single failed chapter */ }
-          }
-          if (!htmls.length) return { added: 0, doc_chap: null };
-          const r = await api.post(`${API}/novels/${enc(docId)}/load-more`, { chapters_html: htmls });
-          if (r.added && host.reader && host.reader.appendReload) await host.reader.appendReload(docId);
-          if (!silent && r.added) toast(`Loaded ${r.added} more chapter${r.added === 1 ? '' : 's'}`);
-          loadAllMeta().then(paint).catch(() => {});
-          return { added: r.added || 0, doc_chap: r.doc_chap ?? null };
+        if (!unloaded.length) {
+          if (onStatus) onStatus('All available chapters are already loaded.');
+          if (!silent) toast('All available chapters are already loaded');
+          return { added: 0, doc_chap: null };
         }
 
-        const payload = { count };
+        if (src.kind === 'lnreader') {
+          let totalAdded = 0;
+          let firstChap = null;
+          const totalTarget = unloaded.length;
+          // Chunk LNReader worker downloads in loops of 5 chapters with live progress updates.
+          for (let offset = 0; offset < totalTarget; offset += 5) {
+            const slice = unloaded.slice(offset, offset + 5);
+            const htmls = [];
+            for (let j = 0; j < slice.length; j++) {
+              const ch = slice[j];
+              if (onStatus) onStatus(`Downloading chapter ${offset + j + 1} of ${totalTarget}…`);
+              try {
+                const r = await callWorker(src.id, 'chapter', { url: ch.url, path: ch.url });
+                if (r && r.html) htmls.push({ index: ch.index, title: ch.title, html: r.html });
+              } catch { /* skip single failed chapter */ }
+              if (j + 1 < slice.length && totalTarget > 1) await sleep(200);
+            }
+            if (htmls.length) {
+              if (onStatus) onStatus(`Saving chapters (${Math.min(offset + slice.length, totalTarget)}/${totalTarget})…`);
+              const r = await api.post(`${API}/novels/${enc(docId)}/load-more`, { chapters_html: htmls });
+              totalAdded += r.added || 0;
+              if (firstChap == null && r.doc_chap != null) firstChap = r.doc_chap;
+              if (r.added && host.reader && host.reader.appendReload) {
+                await host.reader.appendReload(docId).catch(() => {});
+              }
+            }
+          }
+          if (onStatus) onStatus(totalAdded ? `Loaded ${totalAdded} chapter${totalAdded === 1 ? '' : 's'}.` : 'Could not fetch those chapters.');
+          if (!silent && totalAdded) toast(`Loaded ${totalAdded} more chapter${totalAdded === 1 ? '' : 's'}`);
+          loadAllMeta().then(paint).catch(() => {});
+          return { added: totalAdded, doc_chap: firstChap };
+        }
+
+        const payload = { count: unloaded.length };
         if (fromIndex != null) payload.from_index = fromIndex;
-        if (fast && count === 1) payload.fast = true;
+        if (fast && unloaded.length === 1) payload.fast = true;
+        if (onStatus) onStatus(`Loading ${unloaded.length} chapter${unloaded.length === 1 ? '' : 's'}…`);
         const r = await api.post(`${API}/novels/${enc(docId)}/load-more`, payload);
-        if (r.job) await waitJob(r.job);
-        if (host.reader && host.reader.appendReload) await host.reader.appendReload(docId);
-        if (!silent) toast('Loaded next chapters');
+        let summary = '';
+        if (r.job) {
+          summary = await waitJob(r.job, (j) => {
+            if (onStatus && j && j.detail) onStatus(j.detail);
+          }, count > 10 ? 1200 : 300);
+        }
+        if (host.reader && host.reader.appendReload) await host.reader.appendReload(docId).catch(() => {});
+        if (onStatus) onStatus(summary || `Loaded ${unloaded.length} chapter${unloaded.length === 1 ? '' : 's'}.`);
+        if (!silent) toast(summary || `Loaded ${unloaded.length} more chapter${unloaded.length === 1 ? '' : 's'}`);
         loadAllMeta().then(paint).catch(() => {});
-        return { added: r.added ?? count, doc_chap: r.doc_chap ?? null };
+        return { added: r.added ?? unloaded.length, doc_chap: r.doc_chap ?? null };
       } catch (e) {
+        if (onStatus) onStatus(e.message || 'Download failed.');
         if (!silent) toast(e.message);
         return { added: 0, doc_chap: null };
       } finally {
@@ -1262,6 +1424,69 @@ export default function init(host) {
     })();
     S.autoStreaming.set(docId, p);
     return p;
+  }
+
+  async function prevoiceDoc(docId, { chapters = 10, onStatus = null } = {}) {
+    try {
+      if (onStatus) onStatus('Starting offline audio cache…');
+      const r = await api.post(`${API}/novels/${enc(docId)}/prevoice`, { chapters });
+      if (!r || !r.job) {
+        if (onStatus) onStatus('Offline audio cache up to date.');
+        toast('Offline audio ready');
+        return;
+      }
+      const summary = await waitJob(r.job, (j) => {
+        if (onStatus && j && j.detail) {
+          const p = Math.round((j.progress || 0) * 100);
+          onStatus(`${j.detail} (${p}%)`);
+        }
+      }, 1800);
+      if (onStatus) onStatus(summary || 'Audio cached offline.');
+      toast(summary || 'Audio cached for offline listening');
+    } catch (e) {
+      if (onStatus) onStatus(e.message || 'Could not cache audio offline.');
+      toast(e.message || 'Could not cache audio offline.');
+    }
+  }
+
+  function makeCommuteBatchRow(docId, { loadedCount = 0, totalCount = 0, onDone = null } = {}) {
+    const remaining = Math.max(0, totalCount - loadedCount);
+    const statusEl = h('p', { class: 'small muted ext__batch-status', hidden: true });
+    const btns = [];
+    const setStatus = (msg) => {
+      statusEl.hidden = !msg;
+      statusEl.textContent = msg || '';
+    };
+    const setDisabled = (busy) => {
+      for (const b of btns) b.disabled = busy || (b.dataset.needMore === '1' && remaining <= 0);
+    };
+
+    for (const n of [10, 25, 50]) {
+      const b = h('button', {
+        class: 'key', type: 'button', text: `+${n} ch`,
+        disabled: remaining <= 0, dataset: { needMore: '1' },
+      });
+      b.addEventListener('click', async () => {
+        setDisabled(true);
+        await loadMoreForDoc(docId, { count: n, onStatus: setStatus });
+        if (onDone) await onDone();
+        else setDisabled(false);
+      });
+      btns.push(b);
+    }
+
+    const voiceBtn = h('button', { class: 'key', type: 'button', title: 'Synthesize and cache the next 10 loaded chapters locally' },
+      icon('headphones'), h('span', { text: 'Cache audio offline' }));
+    voiceBtn.addEventListener('click', async () => {
+      setDisabled(true);
+      await prevoiceDoc(docId, { chapters: 10, onStatus: setStatus });
+      setDisabled(false);
+    });
+    btns.push(voiceBtn);
+
+    return h('div', { class: 'ext__batch' },
+      h('div', { class: 'ext__batch-btns' }, ...btns),
+      statusEl);
   }
 
   async function syncDoc(docId) {
@@ -1358,7 +1583,9 @@ export default function init(host) {
     let q = '';
     let limit = 120;
 
-    const statusLine = h('p', { class: 'small muted', text: `${nv.loaded_count} of ${nv.total_count} chapters loaded · tap any chapter to jump & play` });
+    const statusLine = h('p', { class: 'small muted ext__row-title' },
+      h('span', { text: `${nv.loaded_count} of ${nv.total_count} chapters loaded · tap any chapter to jump & play` }),
+      nv.translate_lang ? h('span', { class: 'ext__badge ext__badge--tl', text: `TL → ${String(nv.translate_lang).toUpperCase()}` }) : null);
     const jumpNum = h('input', { class: 'well', type: 'number', min: '1', max: String(Math.max(1, chapters.length)), placeholder: 'Ch. #', style: 'max-width:90px', 'aria-label': 'Jump to chapter number' });
     const jumpBtn = h('button', { class: 'key key--ink', type: 'button', text: 'Jump' });
     const filterInp = h('input', { class: 'well', type: 'search', placeholder: 'Filter chapters…', 'aria-label': 'Filter all chapters' });
@@ -1428,6 +1655,7 @@ export default function init(host) {
     try { nv = await api.get(`${API}/novels/${enc(doc.id)}`); }
     catch (e) { sheet.body.replaceChildren(h('p', { class: 'import__err small', text: e.message })); return; }
 
+    const trSelect = makeTranslateSelect(nv.translate_lang || '');
     const stripTl = h('input', { class: 'switch', type: 'checkbox', checked: !!nv.tts_strip_tl });
     const stripStats = h('input', { class: 'switch', type: 'checkbox', checked: !!nv.tts_strip_stats });
     const autoQueue = h('input', { class: 'switch', type: 'checkbox', checked: !!nv.auto_queue });
@@ -1437,21 +1665,17 @@ export default function init(host) {
           tts_strip_tl: stripTl.checked,
           tts_strip_stats: stripStats.checked,
           auto_queue: autoQueue.checked,
+          translate_lang: trSelect.value,
         });
-        toast('Updated audio cleanup');
+        loadAllMeta().then(paint).catch(() => {});
+        toast('Updated webnovel settings');
       } catch (e) { toast(e.message); }
     };
+    trSelect.addEventListener('change', saveOpts);
     stripTl.addEventListener('change', saveOpts);
     stripStats.addEventListener('change', saveOpts);
     autoQueue.addEventListener('change', saveOpts);
 
-    const loadBtn = h('button', { class: 'key key--ink', type: 'button', disabled: nv.loaded_count >= nv.total_count, text: 'Stream +5 chapters' });
-    loadBtn.addEventListener('click', async () => {
-      loadBtn.disabled = true;
-      loadBtn.textContent = 'Streaming…';
-      await loadMoreForDoc(doc.id, { count: 5 });
-      openNovelControls(doc);
-    });
     const syncBtn = h('button', { class: 'key', type: 'button', text: 'Check updates' });
     syncBtn.addEventListener('click', async () => {
       syncBtn.disabled = true;
@@ -1461,10 +1685,18 @@ export default function init(host) {
     const migBtn = h('button', { class: 'key', type: 'button', text: 'Switch source' });
     migBtn.addEventListener('click', () => { closeSheet(sheet.el); openMigrateSheet(nv); });
 
+    const batchRow = makeCommuteBatchRow(doc.id, {
+      loadedCount: nv.loaded_count,
+      totalCount: nv.total_count,
+      onDone: () => openNovelControls(doc),
+    });
+
     const tocWrap = h('div');
     sheet.body.replaceChildren(
-      h('div', { class: 'ext__foot' }, loadBtn, syncBtn, migBtn),
+      h('div', { class: 'ext__foot' }, syncBtn, migBtn),
+      batchRow,
       h('div', { class: 'ext__adv-body' },
+        h('label', { class: 'row' }, h('span', {}, 'Auto-translate chapters', h('span', { class: 'small muted', text: 'Applies to newly streamed chapters' })), trSelect),
         h('label', { class: 'row' }, h('span', {}, 'Strip translator & Patreon notes'), stripTl),
         h('label', { class: 'row' }, h('span', {}, 'Skip LitRPG stat boxes aloud'), stripStats),
         h('label', { class: 'row' }, h('span', {}, 'Auto-queue new chapters'), autoQueue)),
@@ -1647,14 +1879,14 @@ export default function init(host) {
     });
     const goBtn = h('button', { class: 'key key--ink', type: 'submit', text: isHttpUrl(S.searchQ) ? 'Open link' : 'Search' });
     qInput.addEventListener('input', () => {
-      goBtn.textContent = isHttpUrl(qInput.value) ? 'Open link' : 'Search';
+      goBtn.textContent = isHttpUrl(qInput.value) || /^lorelei:\/\//i.test(qInput.value.trim()) ? 'Open link' : 'Search';
     });
     const form = h('form', {
       class: 'ext__omni',
       onsubmit: (e) => {
         e.preventDefault();
         const val = qInput.value.trim();
-        if (isHttpUrl(val)) {
+        if (isHttpUrl(val) || /^lorelei:\/\//i.test(val)) {
           qInput.value = '';
           goBtn.textContent = 'Search';
           handleUrlPaste(val);
@@ -1788,19 +2020,29 @@ export default function init(host) {
       syncAll.disabled = false;
     });
 
-    const list = h('ul', { class: 'ext__list' }, ...S.novels.map((nv) => h('li', { class: 'ext__row' },
-      h('div', { class: 'ext__row-main' },
-        h('p', { class: 'ext__row-title' },
-          h('span', { text: nv.title }),
-          h('span', { class: 'ext__badge', text: `${nv.loaded_count} / ${nv.total_count} ch` })),
-        h('p', { class: 'small muted', text: [nv.author, nv.source_name, nv.status].filter(Boolean).join(' · ') })),
-      h('div', { class: 'ext__row-acts' },
-        h('button', { class: 'key key--ink', type: 'button', onclick: () => openAndPlay(nv.doc_id) }, icon('play', 'ico ico--fill'), h('span', { text: 'Listen' })),
-        nv.loaded_count < nv.total_count
-          ? h('button', { class: 'key', type: 'button', text: '+5 ch', onclick: () => loadMoreForDoc(nv.doc_id, { count: 5 }) })
-          : null,
-        h('button', { class: 'key', type: 'button', text: 'Sync', onclick: () => syncDoc(nv.doc_id) }),
-        h('button', { class: 'key', type: 'button', text: 'Switch source', onclick: () => openMigrateSheet(nv) })))));
+    const list = h('ul', { class: 'ext__list' }, ...S.novels.map((nv) => {
+      const tlCode = String(nv.translate_lang || '').trim();
+      const newCount = Number(nv.new_chapters) || 0;
+      const batchRow = makeCommuteBatchRow(nv.doc_id, {
+        loadedCount: nv.loaded_count,
+        totalCount: nv.total_count,
+        onDone: async () => { await loadAllMeta(); paint(); },
+      });
+      return h('li', { class: 'ext__row ext__row--novel' },
+        h('div', { class: 'ext__row-main' },
+          h('p', { class: 'ext__row-title' },
+            h('span', { text: nv.title }),
+            h('span', { class: 'ext__badge', text: `${nv.loaded_count} / ${nv.total_count} ch` }),
+            tlCode ? h('span', { class: 'ext__badge ext__badge--tl', text: `TL → ${tlCode.toUpperCase()}` }) : null,
+            newCount > 0 ? h('span', { class: 'ext__badge ext__badge--new', text: `+${newCount} new` }) : null),
+          h('p', { class: 'small muted', text: [nv.author, nv.source_name, nv.status].filter(Boolean).join(' · ') })),
+        h('div', { class: 'ext__row-acts' },
+          h('button', { class: 'key key--ink', type: 'button', onclick: () => openAndPlay(nv.doc_id) }, icon('play', 'ico ico--fill'), h('span', { text: 'Listen' })),
+          h('button', { class: 'key', type: 'button', text: 'Sync', onclick: () => syncDoc(nv.doc_id) }),
+          h('button', { class: 'key', type: 'button', text: 'Settings', onclick: () => openNovelControls({ id: nv.doc_id, title: nv.title }) }),
+          h('button', { class: 'key', type: 'button', text: 'Switch source', onclick: () => openMigrateSheet(nv) })),
+        batchRow);
+    }));
 
     return h('div', { class: 'ext' }, h('div', { class: 'ext__foot' }, syncAll), list);
   }
@@ -1834,6 +2076,14 @@ export default function init(host) {
           h('p', { class: 'small muted', text: r.url })),
         h('div', { class: 'ext__row-acts' },
           r.kind !== 'opds' ? h('button', { class: 'key key--ink', type: 'button', text: 'Pick sources', onclick: () => openRepoCatalog(r) }) : null,
+          h('button', {
+            class: 'key', type: 'button', title: 'Copy lorelei:// 1-tap install link',
+            onclick: async () => {
+              const link = `lorelei://add-repo?url=${encodeURIComponent(r.url)}`;
+              const ok = await copyText(link);
+              toast(ok ? 'Copied 1-tap link to clipboard' : link);
+            },
+          }, icon('link'), h('span', { text: 'Copy 1-tap link' })),
           h('button', { class: 'key', type: 'button', text: 'Refresh', onclick: async () => {
             try { const u = await api.post(`${API}/repos/${enc(r.id)}/refresh`, {}); await loadAllMeta(); toast(`Refreshed (${u.count} sources)`); paint(); }
             catch (err) { toast(err.message); }
@@ -1952,11 +2202,28 @@ export default function init(host) {
     S.box.replaceChildren(h('div', { class: 'ext' }, head, content));
   }
 
-  async function renderView(box) {
+  async function renderView(box, params, query) {
+    void params;
     S.box = box;
     box.replaceChildren(h('p', { class: 'small muted ext__wait' }, h('span', { class: 'spin' }), 'Loading webnovels…'));
     await loadAllMeta();
     paint();
+
+    const rawQuery = typeof query === 'string' && query
+      ? query
+      : (location.hash.includes('?') ? location.hash.slice(location.hash.indexOf('?') + 1) : '');
+    if (rawQuery) {
+      const qs = new URLSearchParams(rawQuery);
+      const addRepo = (qs.get('add_repo') || qs.get('repo') || '').trim();
+      const openUrl = (qs.get('open_url') || '').trim();
+      if (addRepo && isHttpUrl(addRepo)) {
+        openDeepLinkRepoSheet(addRepo);
+      } else if (openUrl && isHttpUrl(openUrl)) {
+        clearHashQuery();
+        handleUrlPaste(openUrl);
+      }
+    }
+
     if (S.pendingNavUrl) {
       const navUrl = S.pendingNavUrl;
       S.pendingNavUrl = '';
@@ -2003,6 +2270,65 @@ export default function init(host) {
     }
   }
 
+  // ---- Rate-Limited Silent Update Checker & Unread Badge Clearing ----
+
+  async function runSilentUpdateCheck() {
+    await sleep(1800);
+    await ensureMeta();
+    const jsonIds = new Set(S.sources.filter((s) => s.enabled && s.kind === 'json').map((s) => s.id));
+    if (!jsonIds.size || !S.novels.length) return;
+    const nowSec = Date.now() / 1000;
+    const stale = S.novels
+      .filter((nv) => jsonIds.has(nv.source_id) && (nowSec - (Number(nv.last_checked) || 0) > SILENT_SYNC_STALE_SEC))
+      .slice(0, 3);
+    if (!stale.length) return;
+
+    let totalAdded = 0;
+    const titles = [];
+    for (let i = 0; i < stale.length; i++) {
+      const nv = stale[i];
+      try {
+        const res = await api.post(`${API}/novels/${enc(nv.doc_id)}/sync`, {});
+        if (res && res.added > 0) {
+          totalAdded += res.added;
+          titles.push(nv.title);
+        }
+      } catch { /* silent background check never disturbs listening */ }
+      if (i + 1 < stale.length) await sleep(600);
+    }
+    if (totalAdded > 0) {
+      await loadAllMeta().catch(() => {});
+      paint();
+      const msg = titles.length === 1
+        ? `${titles[0]}: +${totalAdded} new chapter${totalAdded === 1 ? '' : 's'}`
+        : `${totalAdded} new chapters across ${titles.length} webnovels`;
+      toast(msg, {
+        action: 'My Novels',
+        onAction: () => { S.tab = 'novels'; location.hash = '#/x/extensions'; },
+        ms: 6000,
+      });
+    }
+  }
+
+  host.bus.addEventListener('library', () => {
+    if (S.silentSyncDone) return;
+    S.silentSyncDone = true;
+    runSilentUpdateCheck().catch(() => {});
+  });
+
+  host.bus.addEventListener('opened', (e) => {
+    const doc = e && e.detail && e.detail.doc;
+    const ext = doc && doc.extra && doc.extra.extensions;
+    if (!doc || !doc.id || !ext || !(Number(ext.new_chapters) > 0)) return;
+    ext.new_chapters = 0;
+    api.post(`${API}/novels/${enc(doc.id)}/seen`, {})
+      .then(() => {
+        const nv = S.novels.find((n) => n.doc_id === doc.id);
+        if (nv) nv.new_chapters = 0;
+      })
+      .catch(() => {});
+  });
+
   // ---- Reader Auto-Stream & Zero-Gap Binge Continuation ----
 
   host.bus.addEventListener('chapter', async (e) => {
@@ -2047,11 +2373,17 @@ export default function init(host) {
     });
   }
 
+  // ---- Command Palette Bridge ----
+
+  if (typeof window !== 'undefined') {
+    window.LoreleiExtensions = { handleUrlPaste, openItem, searchAll };
+  }
+
   // ---- Registrations ----
 
   host.add('views', {
     id: 'extensions', title: 'Webnovels', nav: 'Webnovels', order: 28,
-    render: (box) => renderView(box),
+    render: (box, params, query) => renderView(box, params, query),
   });
 
   host.add('discoverSections', {
@@ -2073,6 +2405,24 @@ export default function init(host) {
       const ext = doc && doc.extra && doc.extra.extensions;
       return ext ? `${ext.loaded || 0} of ${ext.total || 0} chapters loaded` : '';
     },
+    when: ({ doc }) => !!(doc && doc.extra && doc.extra.extensions),
+    run: ({ doc }) => openNovelControls(doc),
+  });
+
+  host.add('libraryDocActions', {
+    id: 'extensions-batch10', label: 'Download next 10 chapters', icon: 'download', order: 30,
+    when: ({ doc }) => !!(doc && doc.extra && doc.extra.extensions),
+    run: ({ doc }) => loadMoreForDoc(doc.id, { count: 10 }),
+  });
+
+  host.add('libraryDocActions', {
+    id: 'extensions-sync', label: 'Check for new chapters', icon: 'retry', order: 31,
+    when: ({ doc }) => !!(doc && doc.extra && doc.extra.extensions),
+    run: ({ doc }) => syncDoc(doc.id),
+  });
+
+  host.add('libraryDocActions', {
+    id: 'extensions-settings', label: 'Webnovel settings & source', icon: 'layers', order: 32,
     when: ({ doc }) => !!(doc && doc.extra && doc.extra.extensions),
     run: ({ doc }) => openNovelControls(doc),
   });

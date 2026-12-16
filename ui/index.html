@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="sage" data-polarity="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://api.fontshare.com; font-src 'self' https://cdn.fontshare.com https://api.fontshare.com; img-src 'self' data: blob: https://*.fish.audio https://gutenberg.org https://*.gutenberg.org https://standardebooks.org https://*.standardebooks.org https://archive.org https://*.archive.org https://*.us.archive.org asset: http://asset.localhost; media-src 'self' blob: asset: http://asset.localhost http://127.0.0.1:* https://*.r2.cloudflarestorage.com https://*.fish.audio https://archive.org https://*.archive.org https://*.us.archive.org; connect-src 'self' ipc: http://ipc.localhost asset: http://asset.localhost http://127.0.0.1:*; manifest-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
-<meta name="theme-color" content="#E3EAE6">
+<meta name="theme-color" content="#E6EDE9">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Lorelei</title>
 <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=switzer@400,500,600&display=swap">
 <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=gambetta@400,500&display=swap">
 <link rel="stylesheet" href="/assets/app.css">
+<link rel="stylesheet" href="/assets/palette.css">
 </head>
 <body>
 <svg class="sprite" aria-hidden="true"><defs>
@@ -63,6 +64,9 @@
 <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7Z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></symbol>
 <symbol id="i-rss" viewBox="0 0 24 24"><path d="M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/></symbol>
 <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+<symbol id="i-grid-list" viewBox="0 0 24 24"><rect x="3" y="4" width="4" height="4" rx="1"/><path d="M10 6h11"/><rect x="3" y="10" width="4" height="4" rx="1"/><path d="M10 12h11"/><rect x="3" y="16" width="4" height="4" rx="1"/><path d="M10 18h11"/></symbol>
+<symbol id="i-command" viewBox="0 0 24 24"><path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3Z"/></symbol>
 </defs></svg>
 
 <header class="topbar homebar" id="homebar">
@@ -71,23 +75,32 @@
     <a class="tab" href="#/library" data-tab="library">Library</a>
     <a class="tab" href="#/discover" data-tab="discover">Discover</a>
   </nav>
+  <button class="cmd-trigger" id="cmdTrigger" type="button" aria-label="Search or run command">
+    <svg class="ico" aria-hidden="true"><use href="#i-search"/></svg>
+    <span class="cmd-trigger__text">Search or paste URL…</span>
+    <kbd id="cmdKbd">⌘K</kbd>
+  </button>
   <div class="topbar__end">
+    <button class="key key--icon" id="navMoreBtn" type="button" aria-haspopup="menu" aria-label="More sections"><svg class="ico"><use href="#i-dots"/></svg></button>
     <button class="key key--icon js-theme" type="button" aria-label="Switch theme"><svg class="ico"><use href="#i-moon"/></svg></button>
     <button class="key key--icon js-settings" type="button" aria-label="Settings"><svg class="ico"><use href="#i-gear"/></svg></button>
   </div>
 </header>
 
-<main id="library" class="view view--library" aria-label="Library" hidden>
+<main id="library" class="view view--library" data-lib-view="grid" aria-label="Library" hidden>
   <section class="resume" id="resumeWrap" aria-label="Continue listening" hidden>
     <div id="resume"></div>
   </section>
   <section class="import" aria-labelledby="importH">
-    <h2 class="h2" id="importH">Add to library</h2>
-    <div class="import__row">
-      <label class="key key--wide"><input type="file" id="fileInput" class="sr" accept=".epub,.pdf,.docx,.txt,.md,.markdown,.html,.htm,image/*"><svg class="ico"><use href="#i-file"/></svg><span>File</span></label>
-      <button class="key key--wide js-mode" type="button" data-mode="link" aria-expanded="false"><svg class="ico"><use href="#i-link"/></svg><span>Link</span></button>
-      <button class="key key--wide js-mode" type="button" data-mode="paste" aria-expanded="false"><svg class="ico"><use href="#i-paste"/></svg><span>Paste text</span></button>
-      <span class="import__feat" id="featImport"></span>
+    <div class="import__bar">
+      <h2 class="import__label" id="importH">Add</h2>
+      <div class="import__row">
+        <label class="key"><input type="file" id="fileInput" class="sr" accept=".epub,.pdf,.docx,.txt,.md,.markdown,.html,.htm,image/*"><svg class="ico"><use href="#i-file"/></svg><span>File</span></label>
+        <button class="key js-mode" type="button" data-mode="link" aria-expanded="false"><svg class="ico"><use href="#i-link"/></svg><span>Link</span></button>
+        <button class="key js-mode" type="button" data-mode="paste" aria-expanded="false"><svg class="ico"><use href="#i-paste"/></svg><span>Paste text</span></button>
+        <span class="import__feat" id="featImport"></span>
+      </div>
+      <p class="small muted import__note">Drop a file anywhere</p>
     </div>
     <form class="import__field" id="linkForm" hidden>
       <input id="linkInput" class="well" type="url" required placeholder="https://" aria-label="Article link">
@@ -98,13 +111,18 @@
       <textarea id="pasteText" class="well well--area" required placeholder="Paste the text you want to hear" aria-label="Text"></textarea>
       <button class="key key--ink" type="submit">Add</button>
     </form>
-    <p class="small muted import__note">You can also drop a file anywhere on this window.</p>
     <div class="import__busy small" id="importBusy" role="status" hidden><span class="spin"></span><span id="importBusyText">Adding</span></div>
     <p class="import__err small" id="importErr" role="alert" hidden></p>
   </section>
   <div id="featLibrary" class="feat-sections"></div>
   <section class="shelf" aria-labelledby="shelfH">
-    <h2 class="h2" id="shelfH">Library <span class="muted" id="shelfCount"></span></h2>
+    <div class="shelf__head">
+      <h2 class="h2" id="shelfH">Library <span class="muted" id="shelfCount"></span></h2>
+      <div class="seg seg--inline lib-view" id="libViewToggle" role="radiogroup" aria-label="Library layout">
+        <button class="seg__b" role="radio" type="button" data-view="grid" aria-checked="true" aria-label="Grid view" title="Grid view"><svg class="ico"><use href="#i-grid"/></svg></button>
+        <button class="seg__b" role="radio" type="button" data-view="list" aria-checked="false" aria-label="List view" title="List view"><svg class="ico"><use href="#i-grid-list"/></svg></button>
+      </div>
+    </div>
     <ol class="stack" id="stack"></ol>
     <div class="empty" id="empty" hidden>
       <p class="empty__t">Nothing to listen to yet</p>
@@ -139,6 +157,7 @@
       <button class="key key--icon js-theme" type="button" aria-label="Switch theme"><svg class="ico"><use href="#i-moon"/></svg></button>
       <button class="key key--icon js-more" type="button" aria-label="More actions" aria-haspopup="dialog"><svg class="ico"><use href="#i-dots"/></svg></button>
     </div>
+    <div class="rprog" aria-hidden="true"><i id="readerProgressBar"></i></div>
   </header>
   <div class="folio">
     <aside class="margin margin-l" aria-label="Where you are">
@@ -296,8 +315,14 @@
   <div class="sheet__head"><h2 class="h2" id="setH">Settings</h2><button class="key key--icon js-close" type="button" aria-label="Close"><svg class="ico"><use href="#i-x"/></svg></button></div>
   <div class="sheet__body">
     <div class="row"><span>Default voice</span><button class="key chip" id="setVoice" type="button"><span class="vc-face"></span><span id="setVoiceName">Voice</span></button></div>
-    <div class="row"><span>Theme</span><div class="seg seg--inline" role="radiogroup" aria-label="Theme" id="setTheme">
-      <button class="seg__b" role="radio" type="button" data-v="auto">Auto</button><button class="seg__b" role="radio" type="button" data-v="light">Light</button><button class="seg__b" role="radio" type="button" data-v="dark">Dark</button></div></div>
+    <div class="row row--stack"><span>Theme</span><div class="seg seg--inline seg--themes" role="radiogroup" aria-label="Theme" id="setTheme">
+      <button class="seg__b" role="radio" type="button" data-v="auto">Auto</button>
+      <button class="seg__b" role="radio" type="button" data-v="daylight">Daylight</button>
+      <button class="seg__b" role="radio" type="button" data-v="paper">Paper</button>
+      <button class="seg__b" role="radio" type="button" data-v="sage">Sage</button>
+      <button class="seg__b" role="radio" type="button" data-v="dusk">Dusk</button>
+      <button class="seg__b" role="radio" type="button" data-v="oled">OLED</button>
+    </div></div>
     <label class="row"><span>Skip references and captions</span><input type="checkbox" id="setSkip" class="switch"></label>
     <h3 class="h3">Pronunciation</h3>
     <p class="small muted">Teach the voice how to say names and unusual words.</p>

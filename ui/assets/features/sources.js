@@ -2,7 +2,7 @@
 //
 // The sheet detects the site as you type, shows what will happen, and only then imports. Feeds can be
 // followed, and a block above the library lists them with refresh and unfollow. Discover lists every
-// supported site with an example and a plain marker when this server is refused.
+// supported site inside a clean collapsed disclosure at the bottom so visual shelves stay unobstructed.
 import { enc } from '../util.js';
 
 const API = '/api/sources';
@@ -250,7 +250,7 @@ async function renderFeeds(box) {
     list);
   if (feedsNode && feedsNode.isConnected) feedsNode.remove();
   feedsNode = section;
-  // The library grid leaves the slot below the shelf, so the block goes at the top of the shelf column.
+  // Place followed feeds cleanly at the top of the library shelf when present.
   const stack = document.getElementById('stack');
   const shelf = stack && stack.closest('.shelf');
   if (shelf) shelf.insertBefore(section, shelf.firstChild);
@@ -262,9 +262,9 @@ async function renderFeeds(box) {
 async function renderSupported(box) {
   let d;
   try { d = await APP.api.get(`${API}/supported`); } catch { box.replaceChildren(); return; }
+  const sources = (d.sources || []).filter((s) => s.id !== 'web');
   const rows = H('div', { class: 'src-list' });
-  for (const s of d.sources || []) {
-    if (s.id === 'web') continue;
+  for (const s of sources) {
     const use = H('button', { class: 'key chip', type: 'button', text: s.blocked ? 'Recheck' : 'Import' });
     use.addEventListener('click', async () => {
       if (s.blocked) {
@@ -290,11 +290,20 @@ async function renderSupported(box) {
         s.id === 'substack' && s.detail ? H('p', { class: 'small muted src-note', text: s.detail }) : null),
       H('div', { class: 'src-actions' }, use)));
   }
-  const blocked = (d.sources || []).filter((s) => s.blocked && s.id !== 'web');
-  box.replaceChildren(H('section', { class: 'src', 'aria-label': 'Sources' },
-    H('h2', { class: 'h2' }, 'More places to import', blocked.length ? H('span', { class: 'muted', text: `${blocked.length} blocked` }) : null),
+  const blocked = sources.filter((s) => s.blocked);
+  const metaParts = [`${sources.length} sites`];
+  if (blocked.length) metaParts.push(`${blocked.length} blocked`);
+
+  const summary = H('summary', { class: 'src-disclosure__sum' },
+    H('span', { class: 'src-disclosure__title', text: 'Supported web sites & RSS feeds' }),
+    H('span', { class: 'small muted src-disclosure__meta', text: metaParts.join(' · ') }));
+
+  const body = H('div', { class: 'src-disclosure__body' },
     H('p', { class: 'small muted', text: 'Novels arrive a few chapters at a time; feeds can be followed from the import sheet.' }),
-    rows));
+    rows);
+
+  box.replaceChildren(H('section', { class: 'src', 'aria-label': 'Supported web sites and RSS feeds' },
+    H('details', { class: 'src-disclosure' }, summary, body)));
 }
 
 // ---------------------------------------------------------------- import more
@@ -322,7 +331,7 @@ export default function init(host) {
   });
 
   host.add('librarySections', { id: 'sources-feeds', order: 20, render: (box) => renderFeeds(box) });
-  host.add('discoverSections', { id: 'sources-supported', order: 10, render: (box) => renderSupported(box) });
+  host.add('discoverSections', { id: 'sources-supported', order: 80, render: (box) => renderSupported(box) });
 
   host.add('docActions', {
     id: 'sources-more', label: 'Import more chapters', icon: 'plus', order: 30,

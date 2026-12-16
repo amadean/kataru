@@ -1,29 +1,85 @@
-// Lorelei: router, theme, drag and drop, service worker, feature host.
+// Lorelei: router, theme, drag and drop, service worker, command palette, feature host.
 import { $, $$, h, toast, wireSheets, closeSheet, api, enc } from './util.js';
 import { S, loadSettings } from './store.js';
 import * as store from './store.js';
 import { applyTheme, toggleTheme } from './theme.js';
-import { loadLibrary, wireImport, wireDiscover, showDiscover, importFiles, flushDeletes } from './library.js';
+import { loadLibrary, wireImport, wireDiscover, wireLibraryView, showDiscover, importFiles, flushDeletes } from './library.js';
 import * as reader from './reader.js';
 import { openReader, leaveReader, saveProgress, R } from './reader.js';
 import { onReaderKey } from './controls.js';
 import { wireSheetUI, openSettings } from './sheets.js';
-import { host, emit, loadFeatures, renderBlocks, renderButtons } from './host.js';
+import { host, emit, loadFeatures, renderBlocks, renderButtons, popover } from './host.js';
 import { initOffline } from './offline.js';
+import { openPalette, togglePalette } from './palette.js';
 
 const views = { library: $('#library'), discover: $('#discover'), reader: $('#reader'), x: $('#xview') };
+const SEC_ICONS = { queue: 'list', notebook: 'note', stats: 'chart' };
 let current = '';
+
+function secondaryViews() {
+  return host.items('views').filter((v) => v.nav && v.secondary);
+}
+
+function paintNavActive() {
+  for (const t of $$('.tab')) {
+    if (t.dataset.tab === current) t.setAttribute('aria-current', 'page');
+    else t.removeAttribute('aria-current');
+  }
+  const moreBtn = $('#navMoreBtn');
+  if (moreBtn) {
+    const sec = secondaryViews();
+    moreBtn.hidden = sec.length === 0;
+    const onSec = sec.some((v) => `x:${v.id}` === current);
+    moreBtn.classList.toggle('is-active', onSec);
+    if (onSec) moreBtn.setAttribute('aria-current', 'page');
+    else moreBtn.removeAttribute('aria-current');
+  }
+}
 
 function paintTabs() {
   const tabs = $('#tabs');
-  for (const a of $$('.tab[data-feat]', tabs)) a.remove();
-  for (const v of host.items('views')) if (v.nav) tabs.append(h('a', { class: 'tab', href: `#/x/${v.id}`, dataset: { tab: `x:${v.id}`, feat: v.id }, text: v.nav }));
+  if (tabs) {
+    for (const a of $$('.tab[data-feat]', tabs)) a.remove();
+    for (const v of host.items('views')) {
+      if (v.nav && !v.secondary) {
+        tabs.append(h('a', { class: 'tab', href: `#/x/${v.id}`, dataset: { tab: `x:${v.id}`, feat: v.id }, text: v.nav }));
+      }
+    }
+  }
+  paintNavActive();
+}
+
+function wireNavChrome() {
+  const cmdKbd = $('#cmdKbd');
+  if (cmdKbd) {
+    const isMac = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '');
+    cmdKbd.textContent = isMac ? '⌘K' : 'Ctrl K';
+  }
+  const cmdTrigger = $('#cmdTrigger');
+  if (cmdTrigger) cmdTrigger.addEventListener('click', () => openPalette());
+  const moreBtn = $('#navMoreBtn');
+  if (moreBtn) {
+    moreBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const sec = secondaryViews();
+      if (!sec.length) return;
+      const items = sec.map((v) => ({
+        label: v.nav,
+        icon: `x:${v.id}` === current ? 'check' : (v.icon || SEC_ICONS[v.id] || 'layers'),
+        run: () => { location.hash = `#/x/${v.id}`; },
+      }));
+      popover(moreBtn, items, { label: 'More sections' });
+    });
+  }
 }
 
 async function route() {
   const hash = location.hash || '#/library';
+  const qIdx = hash.indexOf('?');
+  const baseHash = qIdx >= 0 ? hash.slice(0, qIdx) : hash;
+  const rawQuery = qIdx >= 0 ? hash.slice(qIdx + 1) : '';
   // PWA shortcuts: /#/continue picks up the last book, /#/add opens the link field.
-  if (hash === '#/continue') {
+  if (baseHash === '#/continue') {
     let target = '#/library';
     try {
       const d = await api.get('/api/library');
@@ -34,14 +90,18 @@ async function route() {
     location.hash = target;
     return;
   }
-  if (hash === '#/add') {
+  if (baseHash === '#/add') {
     location.hash = '#/library';
     setTimeout(() => { const b = $('.js-mode[data-mode=link]'); if (b) b.click(); }, 350);
     return;
   }
-  const m = hash.match(/^#\/read\/(.+)$/);
-  const x = hash.match(/^#\/x\/([\w-]+)(?:\/(.*))?$/);
-  const name = m ? 'reader' : x ? 'x' : hash.startsWith('#/discover') ? 'discover' : 'library';
+  const m = baseHash.match(/^#\/read\/(.+)$/);
+  const x = baseHash.match(/^#\/x\/([\w-]+)(?:\/(.*))?$/);
+  const name = m ? 'reader' : x ? 'x' : baseHash.startsWith('#/discover') ? 'discover' : 'library';
+  let params = '';
+  if (x && x[2]) {
+    try { params = decodeURIComponent(x[2]); } catch { params = x[2]; }
+  }
   for (const d of $$('dialog[open]')) closeSheet(d);
   if (name !== 'reader') leaveReader();
   const key = x ? `x:${x[1]}` : name;
@@ -49,9 +109,14 @@ async function route() {
   for (const [k, v] of Object.entries(views)) v.hidden = k !== name;
   $('#homebar').hidden = name === 'reader';
   document.body.dataset.view = name;
-  for (const t of $$('.tab')) { if (t.dataset.tab === key) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); }
-  emit('route', { name, key, params: x ? decodeURIComponent(x[2] || '') : '' });
-  if (name === 'reader') { await openReader(decodeURIComponent(m[1])); return; }
+  paintNavActive();
+  emit('route', { name, key, params, query: rawQuery });
+  if (name === 'reader') {
+    let docId = m[1];
+    try { docId = decodeURIComponent(m[1]); } catch { /* keep raw */ }
+    await openReader(docId);
+    return;
+  }
   if (changed) window.scrollTo({ top: 0 });
   if (name === 'x') {
     const v = host.items('views').find((it) => it.id === x[1]);
@@ -59,7 +124,7 @@ async function route() {
     const box = $('#xview');
     if (!v) { box.replaceChildren(h('p', { class: 'muted', text: 'This page is not available.' })); return; }
     box.replaceChildren();
-    try { await v.render(box, decodeURIComponent(x[2] || '')); } catch (e) { box.replaceChildren(h('p', { class: 'import__err', text: e.message })); }
+    try { await v.render(box, params, rawQuery); } catch (e) { box.replaceChildren(h('p', { class: 'import__err', text: e.message })); }
     return;
   }
   if (name === 'library') { document.title = 'Lorelei'; await loadLibrary(); renderBlocks($('#featLibrary'), 'librarySections', {}); }
@@ -84,11 +149,25 @@ function wireDrop() {
 
 function wireKeys() {
   addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+      if ($('#onboarding')) return;
+      e.preventDefault();
+      togglePalette();
+      return;
+    }
     if (e.defaultPrevented) return;
     if (e.key === 'Escape' && !$('#toast').hidden) $('#toast').hidden = true;
-    if (current !== 'reader' || document.querySelector('dialog[open]')) return;
+    if (document.querySelector('dialog[open]')) return;
     const t = e.target;
-    if (t && (t.closest('input, textarea, select, [contenteditable]') || (t.closest('button, a') && (e.key === ' ' || e.key === 'Enter')))) {
+    const inField = !!(t && t.closest('input, textarea, select, [contenteditable]'));
+    if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !inField && current !== 'reader') {
+      if ($('#onboarding')) return;
+      e.preventDefault();
+      openPalette();
+      return;
+    }
+    if (current !== 'reader') return;
+    if (t && (inField || (t.closest('button, a') && (e.key === ' ' || e.key === 'Enter')))) {
       if (!(t.id === 'play' && e.key === ' ')) return;
     }
     onReaderKey(e);
@@ -114,7 +193,7 @@ async function init() {
     const ready = await window.LoreleiBridge.gate();
     if (!ready) return;   // the first-run card is still up
   }
-  wireSheets(); wireSheetUI(); wireImport(); wireDiscover(); wireDrop(); wireKeys();
+  wireSheets(); wireSheetUI(); wireImport(); wireLibraryView(); wireDiscover(); wireDrop(); wireKeys(); wireNavChrome();
   for (const b of $$('.js-theme')) b.addEventListener('click', toggleTheme);
   for (const b of $$('.js-settings')) b.addEventListener('click', () => { for (const d of $$('dialog[open]')) closeSheet(d); openSettings(); });
   try { await loadSettings(); } catch (e) { toast(`Settings unavailable: ${e.message}`); }

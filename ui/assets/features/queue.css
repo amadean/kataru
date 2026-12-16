@@ -1,18 +1,50 @@
-/* Up next: the queue page. Core classes carry the look; this only sets the page rhythm. */
-.queue__head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin:6px 0 18px}
+/* Up next: the queue page and slide-up Reader drawer. Crisp 1px hairlines and shared radius tokens. */
+.queue__head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin:6px 0 16px}
 .queue__head .h2{margin-bottom:4px}
-.queue__auto{margin:0 0 20px;padding:2px 2px 16px;border-bottom:1px solid var(--line)}
+.queue__auto{margin:0 0 18px;padding:12px 16px;border-radius:var(--r-lg,14px);
+  background:var(--slip);border:1px solid var(--line)}
 .queue__auto > span{display:flex;flex-direction:column;gap:2px;font-weight:500}
-.queue__list{list-style:none;margin:0;padding:0}
+.queue__list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .queue__row .slip__meta{margin-top:4px}
 .queue__end{gap:6px}
-.queue__move{min-height:38px;padding:0 12px;border-radius:12px;font-size:var(--t-s);opacity:.75}
+.queue__move{min-height:36px;padding:0 11px;border-radius:var(--r-md,10px);
+  border:1px solid var(--line);font-size:var(--t-s);opacity:.82}
 .queue__move:hover,.queue__move:focus-visible{opacity:1}
-.queue__move:disabled{opacity:.28;cursor:default}
-.queue__empty{padding:28px 2px}
+.queue__move:disabled{opacity:.3;cursor:default}
+.queue__empty{padding:24px 18px;border-radius:var(--r-lg,14px);background:var(--slip);border:1px solid var(--line)}
+
+/* ---------- Reader slide-up Queue drawer ---------- */
+.queue-drawer .sheet__body{gap:12px}
+.queue-drawer__now{display:flex;align-items:center;gap:12px;padding:10px 12px;
+  border-radius:var(--r-md,10px);background:var(--raised);border:1px solid var(--line)}
+.queue-drawer__kicker{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--accent)}
+.queue-drawer__bar{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding-bottom:10px;border-bottom:1px solid var(--line)}
+.queue-drawer__auto{flex:1;min-height:0;margin:0;padding:0}
+.queue-drawer__auto > span{display:flex;flex-direction:column;gap:1px;font-weight:500}
+.queue-drawer__list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.queue-drawer__row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;
+  padding:8px 10px;border-radius:var(--r-md,10px);background:var(--raised);border:1px solid var(--line);
+  transition:border-color .18s var(--ease),background .18s var(--ease)}
+.queue-drawer__row:hover{background:var(--slip);border-color:color-mix(in srgb,var(--ink) 22%,var(--line))}
+.queue-drawer__open{all:unset;display:flex;align-items:center;gap:10px;min-width:0;cursor:pointer;
+  border-radius:var(--r-sm,8px);padding:2px}
+.queue-drawer__open:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.queue-drawer__cov{width:36px;flex:none;border-radius:var(--r-xs,6px)}
+.queue-drawer__txt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.queue-drawer__t{font:500 15px/1.22 var(--f-title);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.queue-drawer__m{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.queue-drawer__acts{display:flex;align-items:center;gap:4px;flex:none}
+.queue-drawer__mv{width:32px;min-height:32px;padding:0;border-radius:var(--r-sm,8px)}
+.queue-drawer__del{width:32px;min-height:32px;padding:0;border-radius:var(--r-sm,8px);opacity:.75}
+.queue-drawer__del:hover,.queue-drawer__del:focus-visible{opacity:1;color:var(--err)}
+.queue-drawer__empty{padding:16px 14px;border-radius:var(--r-md,10px);background:var(--raised);border:1px solid var(--line)}
+.queue-drawer__foot{display:flex;justify-content:flex-end;padding-top:4px;border-top:1px solid var(--line)}
+
 @media (max-width:640px){
   .queue__head{align-items:flex-start}
   .queue__end{gap:4px}
-  .queue__move{min-height:40px;padding:0 10px}
+  .queue__move{min-height:38px;padding:0 10px}
   .queue__row .slip__del{width:38px;min-height:38px}
+  .queue-drawer__bar{flex-wrap:wrap}
 }

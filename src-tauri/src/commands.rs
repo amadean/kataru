@@ -187,6 +187,8 @@ pub struct AppState {
     pub media_base: Option<String>,
     /// the most-used voice per language, for documents that do not speak English
     lang_voice: Mutex<HashMap<String, (f64, String)>>,
+    /// One-shot `lorelei://` launch URL captured at startup and drained on first `app_info`.
+    pub pending_deep_link: std::sync::Mutex<Option<String>>,
     /// A shared handle to this state for plugins (their jobs outlive one request).
     me: std::sync::OnceLock<std::sync::Weak<AppState>>,
 }
@@ -225,6 +227,7 @@ impl AppState {
             platform: std::env::consts::OS,
             media_base,
             lang_voice: Mutex::new(HashMap::new()),
+            pending_deep_link: std::sync::Mutex::new(None),
             me: std::sync::OnceLock::new(),
         })
     }
@@ -1109,16 +1112,25 @@ pub struct AppInfo {
     pub selftest: bool,
     /// Where the web view should fetch audio (loopback, desktop only).
     pub media_base: Option<String>,
+    /// One-shot `lorelei://` launch URL captured at startup.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pending_url: Option<String>,
 }
 
 #[tauri::command]
 pub fn app_info(state: tauri::State<'_, Arc<AppState>>) -> AppInfo {
+    let pending_url = state
+        .pending_deep_link
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .take();
     AppInfo {
         version: env!("CARGO_PKG_VERSION").to_string(),
         data_dir: state.data_dir.to_string_lossy().to_string(),
         platform: state.platform.to_string(),
         selftest: selftest_enabled(),
         media_base: state.media_base.clone(),
+        pending_url,
     }
 }
 

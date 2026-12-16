@@ -1,6 +1,6 @@
 /* Webnovels & Extensions: streamlined audio-first discovery, 1-tap Listen, chapter jump,
-   Discover cover rail, and collapsible advanced source tooling.
-   Uses only Lorelei theme variables so light/dark match the rest of the app. */
+   Discover cover rail, commute offline batching, auto-translate, and crisp hairline polish.
+   Uses only Lorelei theme variables so all 5 surfaces stay consistent. */
 
 .ext { display: grid; gap: 20px; min-width: 0; max-width: 100%; }
 .ext__head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 18px; }
@@ -22,19 +22,31 @@
   min-width: 0;
 }
 .ext__chip[aria-pressed="true"] {
-  box-shadow: inset 0 1px 0 var(--hi), 0 1px 1px var(--sd1), 0 4px 12px -4px var(--sd2),
-    inset 0 0 0 1.5px var(--accent);
+  border-color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 12%, var(--raised));
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 .ext__chip--add { color: var(--accent); }
 
 .ext__badge {
-  display: inline-block; padding: 2px 7px; border-radius: 999px;
+  display: inline-flex; align-items: center; padding: 2px 8px; border-radius: var(--r-pill, 999px);
   font-size: 11px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase;
   background: var(--paper-2); color: var(--ink-2); border: 1px solid var(--line);
 }
 .ext__badge--opds { color: var(--accent); }
 .ext__badge--lnreader { color: var(--ink); }
 .ext__badge--lib { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.ext__badge--tl {
+  background: color-mix(in oklab, var(--accent) 14%, var(--paper-2));
+  color: var(--accent);
+  border-color: color-mix(in oklab, var(--accent) 36%, var(--line));
+}
+.ext__badge--new {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
+}
 
 /* Cover grid & horizontal shelves (matches Explore cover rhythm) */
 .ext__grid {
@@ -54,19 +66,19 @@
 
 .ext__card { min-width: 0; position: relative; }
 .ext__card-btn {
-  all: unset; display: grid; gap: 8px; width: 100%; cursor: pointer; border-radius: 8px;
+  all: unset; display: grid; gap: 8px; width: 100%; cursor: pointer; border-radius: var(--r-sm, 8px);
 }
 .ext__card-btn:focus-visible { outline: 2.5px solid var(--focus); outline-offset: 4px; }
-.ext__card-btn:hover .ext__cover { transform: translateY(-3px); }
+.ext__card-btn:hover .ext__cover { transform: translateY(-2px); border-color: color-mix(in oklab, var(--accent) 45%, var(--line)); }
 .ext__cover-wrap { position: relative; width: 100%; }
 .ext__cover {
-  display: block; width: 100%; aspect-ratio: 2/3; object-fit: cover; border-radius: 3px 6px 6px 3px;
-  background: var(--paper-2);
-  box-shadow: -2px 0 0 -1px rgba(0,0,0,.18) inset, 0 1px 2px var(--sd1), 0 10px 18px -12px var(--sd1);
-  transition: transform .35s var(--ease);
+  display: block; width: 100%; aspect-ratio: 2/3; object-fit: cover; border-radius: var(--r-xs, 6px);
+  background: var(--paper-2); border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm, 0 2px 8px -2px var(--sd1));
+  transition: transform .25s var(--ease), border-color .2s var(--ease);
 }
 .ext__inlib {
-  position: absolute; top: 6px; right: 6px; padding: 2px 7px; border-radius: 999px;
+  position: absolute; top: 6px; right: 6px; padding: 2px 7px; border-radius: var(--r-pill, 999px);
   font-size: 10px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase;
   background: var(--accent); color: var(--on-accent);
   box-shadow: 0 2px 6px rgba(0,0,0,.28);
@@ -94,6 +106,8 @@
   padding: 13px 0; border-top: 1px solid var(--line);
 }
 .ext__row:first-child { border-top: 0; }
+.ext__row--novel { align-items: start; }
+.ext__row--novel .ext__batch { grid-column: 1 / -1; }
 .ext__row-main { min-width: 0; display: grid; gap: 4px; }
 .ext__row-title { font-weight: 600; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .ext__row-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -108,13 +122,43 @@
 .ext__section { display: grid; gap: 12px; padding-top: 18px; border-top: 1px solid var(--line); }
 .ext__section:first-child { border-top: 0; padding-top: 0; }
 
+/* Commute offline batch row (+10/+25/+50 ch & offline audio cache) */
+.ext__batch {
+  display: grid; gap: 8px; padding: 10px 12px;
+  border-radius: var(--r-md, 10px);
+  background: var(--slip); border: 1px solid var(--line);
+}
+.ext__batch-btns {
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+}
+.ext__batch-btns .key {
+  min-height: 34px; padding: 0 11px; font-size: var(--t-s);
+  border-radius: var(--r-sm, 8px);
+}
+.ext__batch-status {
+  margin: 0; font-variant-numeric: tabular-nums;
+}
+
+/* Auto-translate selector & deep-link preview */
+.ext__select {
+  min-height: 40px; padding: 0 12px; flex: 0 1 196px;
+  border-radius: var(--r-md, 10px); border: 1px solid var(--line);
+  background: var(--paper-2); color: var(--ink); cursor: pointer;
+}
+.ext__deeplink-url {
+  padding: 10px 12px; border-radius: var(--r-sm, 8px);
+  background: var(--paper-2); border: 1px solid var(--line);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px; word-break: break-all; color: var(--ink-2);
+}
+
 /* Novel Listen Sheet */
 .ext__detail { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 16px; align-items: start; }
 .ext__detail-meta { display: grid; gap: 8px; min-width: 0; }
 .ext__detail-summary { font-size: var(--t-ui); line-height: 1.55; color: var(--ink-2); max-height: 116px; overflow-y: auto; }
 
 .ext__cta {
-  display: grid; gap: 10px; padding: 14px; border-radius: 14px;
+  display: grid; gap: 10px; padding: 14px; border-radius: var(--r-lg, 14px);
   background: var(--raised); border: 1px solid var(--line);
 }
 .ext__cta-main { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
@@ -146,10 +190,11 @@
 .ext__ch-btn {
   all: unset; box-sizing: border-box; width: 100%; cursor: pointer;
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  padding: 9px 10px; border-radius: 10px; font-size: var(--t-s);
+  padding: 9px 10px; border-radius: var(--r-md, 10px); font-size: var(--t-s);
+  border: 1px solid transparent;
 }
 .ext__ch:nth-child(odd) .ext__ch-btn { background: var(--slip); }
-.ext__ch-btn:hover { filter: brightness(0.96); box-shadow: inset 0 0 0 1px var(--line); }
+.ext__ch-btn:hover { background: var(--raised); border-color: var(--line); }
 .ext__ch-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .ext__ch-btn[aria-current="true"] { box-shadow: inset 3px 0 0 var(--accent); font-weight: 600; }
 .ext__ch-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -164,7 +209,7 @@
 
 /* Empty / onboarding callout */
 .ext__callout {
-  display: grid; gap: 10px; padding: 16px 18px; border-radius: 14px;
+  display: grid; gap: 10px; padding: 16px 18px; border-radius: var(--r-lg, 14px);
   background: var(--raised); border: 1px solid var(--line);
 }
 

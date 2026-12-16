@@ -5,6 +5,13 @@ import { resolvedTheme, setTheme } from './theme.js';
 import { renderBlocks } from './host.js';
 import * as offline from './offline.js';
 
+const THEME_VALUES = new Set(['auto', 'daylight', 'paper', 'sage', 'dusk', 'oled']);
+function normalizeThemePref(v) {
+  if (v === 'light') return 'sage';
+  if (v === 'dark') return 'dusk';
+  return THEME_VALUES.has(v) ? v : 'auto';
+}
+
 // ---------- voice picker ----------
 const V = { q: '', mine: false, page: 1, total: 0, current: null, onPick: null, preview: new Audio(), btn: null, seq: 0,
   lang: '', langOn: false, delivery: 'balanced', onDelivery: null };
@@ -83,7 +90,7 @@ function stopPreview() {
 
 // ---------- sleep ----------
 export function openSleep(current, onPick) {
-  const opts = [['off', 'Off'], [15, '15 minutes'], [30, '30 minutes'], [45, '45 minutes'], ['chapter', 'End of chapter']];
+  const opts = [['off', 'Off'], [10, '10 minutes'], [15, '15 minutes'], [30, '30 minutes'], [45, '45 minutes'], [60, '60 minutes'], ['chapter', 'End of chapter']];
   $('#sleepOpts').replaceChildren(...opts.map(([v, label]) => {
     const on = String(v) === String(current);
     return h('button', { class: 'opt', type: 'button', role: 'menuitemradio', 'aria-checked': String(on), onclick: () => { closeSheet($('#sleepSheet')); onPick(v); } },
@@ -105,7 +112,13 @@ async function paintDefaultVoice() {
   fillFace($('#setVoice .vc-face'), v);
   $('#setVoiceName').textContent = (v && v.title) || 'Choose';
 }
-function paintTheme() { for (const b of $$('#setTheme .seg__b')) b.setAttribute('aria-checked', String(b.dataset.v === (S.settings.theme || 'auto'))); }
+function paintTheme() {
+  const cur = normalizeThemePref(S.settings.theme || 'auto');
+  for (const b of $$('#setTheme .seg__b')) {
+    const bv = normalizeThemePref(b.dataset.v);
+    b.setAttribute('aria-checked', String(bv === cur));
+  }
+}
 export function openSettings() {
   paintDefaultVoice(); paintTheme();
   $('#setSkip').checked = !!S.settings.skip_refs;
@@ -231,7 +244,15 @@ export function wireSheetUI() {
   $('#tabMarks').addEventListener('click', () => tocTab(true));
   $('#setVoice').addEventListener('click', () => openVoicePicker({ title: 'Default voice', note: 'Used for documents without their own voice.', current: S.settings.voice,
     onPick: async (v) => { await saveSettings({ voice: v.id }); paintDefaultVoice(); document.dispatchEvent(new CustomEvent('defaultvoice')); } }));
-  for (const b of $$('#setTheme .seg__b')) b.addEventListener('click', () => { setTheme(b.dataset.v); paintTheme(); });
+  const themeSeg = $('#setTheme');
+  if (themeSeg) {
+    themeSeg.addEventListener('click', (e) => {
+      const b = e.target.closest('.seg__b[data-v]');
+      if (!b) return;
+      setTheme(b.dataset.v);
+      paintTheme();
+    });
+  }
   $('#setSkip').addEventListener('change', (e) => saveSettings({ skip_refs: e.target.checked }));
   $('#lexAdd').addEventListener('click', () => { const r = lexRow(); $('#lexList').append(r); r.querySelector('input').focus(); });
   $('#lexSave').addEventListener('click', async () => {

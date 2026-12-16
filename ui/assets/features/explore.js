@@ -10,6 +10,7 @@ import { enc } from '../util.js';
 const API = '/api/explore';
 const SPEEDS = [0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
 const SLEEPS = [0, 15, 30, 45, 60];
+const AMBIENT_PALETTE = ['#1D5C4B', '#2F6670', '#33546B', '#5E5436', '#466B55', '#5B5266', '#6B4F3F', '#3F5A4C', '#274A5A'];
 
 let HOST = null;
 let LIVE = null;   // the running audiobook player, if any
@@ -53,6 +54,58 @@ function coverSrc(src) {
   // The app's web view loads the catalogues' own https covers (CSP img-src lists them);
   // nothing needs proxying through /api/explore/cover here.
   return src;
+}
+
+function fallbackTint(seed) {
+  let hash = 0;
+  for (const ch of String(seed || 'lorelei')) hash = (hash * 31 + ch.charCodeAt(0)) | 0;
+  return AMBIENT_PALETTE[Math.abs(hash) % AMBIENT_PALETTE.length];
+}
+
+function sampleImageTint(img) {
+  try {
+    const cv = document.createElement('canvas');
+    cv.width = 16;
+    cv.height = 16;
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return '';
+    ctx.drawImage(img, 0, 0, 16, 16);
+    const { data } = ctx.getImageData(0, 0, 16, 16);
+    let wr = 0, wg = 0, wb = 0, wsum = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 180) continue;
+      const r = data[i], g = data[i + 1], b = data[i + 2];
+      const max = Math.max(r, g, b), min = Math.min(r, g, b);
+      const lum = (max + min) / 510;
+      if (lum < 0.08 || lum > 0.92) continue;
+      const sat = max === min ? 0 : (max - min) / (1 - Math.abs(2 * lum - 1)) / 255;
+      const w = 0.25 + sat * 2.5;
+      wr += r * w; wg += g * w; wb += b * w; wsum += w;
+    }
+    if (!wsum) return '';
+    return `rgb(${Math.round(wr / wsum)}, ${Math.round(wg / wsum)}, ${Math.round(wb / wsum)})`;
+  } catch {
+    return '';
+  }
+}
+
+function applyAmbientTint(el, src, seed) {
+  el.style.setProperty('--ambient', fallbackTint(seed));
+  if (!src) return;
+  const resolved = coverSrc(src);
+  const probe = new Image();
+  const isSameOrigin = resolved.startsWith('/') || resolved.startsWith('data:') || resolved.startsWith('blob:')
+    || (typeof location !== 'undefined' && resolved.startsWith(location.origin));
+  if (!isSameOrigin) {
+    probe.crossOrigin = 'anonymous';
+    probe.referrerPolicy = 'no-referrer';
+  }
+  probe.decoding = 'async';
+  probe.addEventListener('load', () => {
+    const tint = sampleImageTint(probe);
+    if (tint && el.isConnected) el.style.setProperty('--ambient', tint);
+  }, { once: true });
+  probe.src = resolved;
 }
 
 function coverImg(item, cls = 'xp-cover') {
@@ -240,7 +293,7 @@ function openSearch(initial = '') {
   const src = { value: 'gutenberg' };
   const chips = h('div', { class: 'xp-chips', role: 'group', 'aria-label': 'Where to search' });
   for (const [id, label] of [['gutenberg', 'Gutenberg'], ['standard', 'Standard Ebooks'], ['librivox', 'Audiobooks']]) {
-    const b = h('button', { class: `key chip${id === src.value ? ' is-on' : ''}`, type: 'button', 'aria-pressed': String(id === src.value), dataset: { src: id } }, h('span', { text: label }));
+    const b = h('button', { class: `key chip xp-chip${id === src.value ? ' is-on' : ''}`, type: 'button', 'aria-pressed': String(id === src.value), dataset: { src: id } }, h('span', { text: label }));
     b.addEventListener('click', () => {
       src.value = id;
       for (const other of chips.querySelectorAll('[data-src]')) other.setAttribute('aria-pressed', String(other === b));
@@ -483,7 +536,7 @@ async function renderListen(box, params) {
   paintRows();
 
   const narrators = (d.narrators || []).filter(Boolean);
-  box.replaceChildren(h('article', { class: 'xp-listen' },
+  const listenEl = h('article', { class: 'xp-listen' },
     h('header', { class: 'xp-listen__head' },
       coverImg({ ...doc, cover: doc.cover ? doc.cover : '' }, 'xp-cover xp-cover--big'),
       h('div', { class: 'xp-listen__meta' },
@@ -498,7 +551,9 @@ async function renderListen(box, params) {
       h('div', { class: 'xp-player__row' }, clock,
         h('div', { class: 'xp-player__transport' }, back, playBtn, fwd),
         h('div', { class: 'xp-player__side' }, h('div', { class: 'xp-player__keys' }, speed, sleep)))),
-    chapters));
+    chapters);
+  applyAmbientTint(listenEl, doc.cover || '', doc.id || doc.title);
+  box.replaceChildren(listenEl);
 
   LIVE = {
     stop() {

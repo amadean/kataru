@@ -96,6 +96,17 @@ fn resolve_lang(value: &str) -> Result<(String, String), Reply> {
     Err(Reply::err(400, format!("\u{201c}{value}\u{201d} is not a language this app has a voice for.")))
 }
 
+/// Resolve a language code or English name to `(code, language_name)` for sibling plugins.
+pub(crate) fn resolve_lang_code(value: &str) -> Result<(String, String), String> {
+    resolve_lang(value).map_err(|r| {
+        r.json
+            .get("detail")
+            .and_then(|d| d.as_str())
+            .unwrap_or("Unsupported language.")
+            .to_string()
+    })
+}
+
 async fn probe(kit: Kit, code: String, name: String) -> Option<Value> {
     let d = tokio::time::timeout(Duration::from_secs(25), kit.voices("", &code, "", false, 1, 1)).await.ok()?.ok()?;
     let items = d.get("items").and_then(|i| i.as_array()).cloned().unwrap_or_default();
@@ -263,6 +274,20 @@ fn translate_batch(kit: &Kit, texts: Vec<String>, lang: String, strict: bool) ->
         }
         Err(format!("The model would not translate a paragraph into {lang}. Try again."))
     })
+}
+
+/// Translate an arbitrary list of strings into `lang_name` in chunks of `BATCH`, reusing the
+/// strict-retry and bisection logic from [`translate_batch`].
+pub(crate) async fn translate_strings(kit: &Kit, texts: Vec<String>, lang_name: &str) -> Result<Vec<String>, String> {
+    if texts.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut out = Vec::with_capacity(texts.len());
+    for chunk in texts.chunks(BATCH) {
+        let translated = translate_batch(kit, chunk.to_vec(), lang_name.to_string(), false).await?;
+        out.extend(translated);
+    }
+    Ok(out)
 }
 
 // ---------------------------------------------------------------- document plumbing

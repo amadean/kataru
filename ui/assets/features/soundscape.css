@@ -1,4 +1,4 @@
-/* Soundscape: the ambience sheet. Colours come from the app variables, so both themes work. */
+/* Soundscape: the ambience sheet. Crisp hairline surfaces across all 5 themes. */
 
 .ss-intro { margin: 0; max-width: 46ch; }
 
@@ -14,9 +14,9 @@
 .ss-scenes::-webkit-scrollbar-thumb { background: var(--line); border-radius: 8px; }
 .ss-scenes::-webkit-scrollbar-track { background: transparent; }
 
-.ss-row { padding: 9px 10px; gap: 10px; background: none; box-shadow: none; }
-.ss-row:hover { background: var(--paper-2); }
-.ss-row[aria-pressed="true"] { background: var(--paper-2); color: var(--accent); box-shadow: inset 2px 0 0 var(--accent); }
+.ss-row { padding: 9px 10px; gap: 10px; background: none; border-color: transparent; box-shadow: none; border-radius: var(--r-sm, 8px); }
+.ss-row:hover { background: var(--paper-2); border-color: transparent; }
+.ss-row[aria-pressed="true"] { background: var(--paper-2); color: var(--accent); border-color: transparent; box-shadow: inset 2.5px 0 0 var(--accent); }
 .ss-row__t { flex: 1; min-width: 0; }
 .ss-row__t > span:first-child { font: 500 15px/1.25 var(--f-ui); }
 
@@ -28,7 +28,12 @@
 
 .ss-auto { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; }
 .ss-auto p { margin: 0; flex: 1; min-width: 150px; }
-.ss-auto__b[aria-pressed="true"] { background: var(--paper-2); color: var(--accent); box-shadow: inset 0 2px 4px var(--sd-in); }
+.ss-auto__b[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 12%, var(--raised));
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
+  box-shadow: none;
+}
 
 .ss-now { margin: 0; }
 .ss-now:empty { display: none; }

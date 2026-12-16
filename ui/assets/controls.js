@@ -19,10 +19,12 @@ export function updateProgress() {
   const d = (player.audio && isFinite(player.audio.duration) && player.audio.duration) || player.duration || 0;
   const frac = d ? Math.min(1, player.time() / d) : 0;
   const done = R.cum[i] + frac * (seg.n || 0), total = R.cum[R.segs.length] || 1, chTot = (R.cum[s1] - R.cum[s0]) || 1;
-  const chP = Math.max(0, Math.min(1, (done - R.cum[s0]) / chTot)), bookP = done / total;
+  const chP = Math.max(0, Math.min(1, (done - R.cum[s0]) / chTot)), bookP = Math.max(0, Math.min(1, done / total));
   const rate = R.doc.chars ? R.doc.minutes / R.doc.chars : 0, sp = player.speed;
   const chLeft = (R.cum[s1] - done) * rate / sp, bookLeft = (total - done) * rate / sp;
   $('#grooveFill').style.width = `${(chP * 100).toFixed(2)}%`;
+  const rProg = $('#readerProgressBar');
+  if (rProg) rProg.style.width = `${(bookP * 100).toFixed(2)}%`;
   $('#groove').setAttribute('aria-valuenow', String(Math.floor(chP * 100)));
   $('#groove').setAttribute('aria-valuetext', `${pct(chP)} of this chapter`);
   $('#tNow').textContent = pct(chP);
@@ -259,21 +261,71 @@ function stepSpeed(dir) {
 const SL = { mode: 'off', until: 0, timer: 0 };
 function paintSleep() {
   const on = SL.mode !== 'off';
-  const b = $('.js-sleep'); b.setAttribute('aria-pressed', String(on));
+  const b = $('.js-sleep');
+  if (!b) return;
+  b.setAttribute('aria-pressed', String(on));
   b.dataset.mode = typeof SL.mode === 'number' ? 'timed' : SL.mode;
-  $('#sleepLabel').textContent = SL.mode === 'chapter' ? 'End of chapter' : on ? `${Math.max(1, Math.ceil((SL.until - Date.now()) / 60000))} min` : 'Sleep';
-  b.setAttribute('aria-label', on ? `Sleep timer: ${$('#sleepLabel').textContent}` : 'Sleep timer');
+  const lbl = $('#sleepLabel');
+  const txt = SL.mode === 'chapter' ? 'End of chapter' : on ? `${Math.max(1, Math.ceil((SL.until - Date.now()) / 60000))} min` : 'Sleep';
+  if (lbl) lbl.textContent = txt;
+  b.setAttribute('aria-label', on ? `Sleep timer: ${txt}` : 'Sleep timer');
+}
+async function onSleepExpire() {
+  setSleep('off');
+  const docId = R.id;
+  const seg = player.cur;
+  const para = R.curPara;
+  const fadeP = typeof player.fadeOutAndPause === 'function'
+    ? player.fadeOutAndPause(6000)
+    : Promise.resolve(player.pause());
+  let bookmarked = false;
+  const markP = (async () => {
+    if (!docId || seg < 0 || !R.doc) return;
+    try {
+      const snippet = R.paras[para] ? R.paras[para].text.trim() : '';
+      const tail = snippet ? ` · ${snippet.length > 64 ? `${snippet.slice(0, 62).trim()}…` : snippet}` : '';
+      const note = `Sleep timer${tail}`;
+      const res = await api.post(`/api/docs/${enc(docId)}/bookmarks`, { seg, note });
+      if (R.id === docId) {
+        R.marks = (res && res.bookmarks) || [...R.marks, { id: res && res.id, seg, para, note }];
+        paintMarks();
+      }
+      bookmarked = true;
+    } catch { /* best-effort sleep bookmark */ }
+  })();
+  await Promise.all([fadeP, markP]);
+  toast(bookmarked ? 'Sleep timer paused · bookmarked' : 'Sleep timer paused', {
+    action: '+10 min',
+    ms: 12000,
+    onAction: () => {
+      setSleep(10);
+      player.resume();
+    },
+  });
 }
 function setSleep(v) {
   clearInterval(SL.timer); SL.mode = v;
   if (typeof v === 'number') {
     SL.until = Date.now() + v * 60000;
-    SL.timer = setInterval(() => { if (Date.now() >= SL.until) { setSleep('off'); player.pause(); toast('Sleep timer stopped the reading'); } else paintSleep(); }, 10000);
+    SL.timer = setInterval(() => {
+      if (Date.now() >= SL.until) onSleepExpire();
+      else paintSleep();
+    }, 5000);
   }
   paintSleep();
 }
 player.shouldContinue = (next, cur) => !(SL.mode === 'chapter' && chapterOfSeg(next) !== chapterOfSeg(cur));
-player.addEventListener('stopped', () => { setSleep('off'); toast('Stopped at the end of the chapter'); });
+player.addEventListener('stopped', () => {
+  setSleep('off');
+  toast('Stopped at the end of the chapter', {
+    action: '+10 min',
+    ms: 10000,
+    onAction: () => {
+      setSleep(10);
+      player.resume();
+    },
+  });
+});
 
 // ---------- player events ----------
 let saveT = 0;
@@ -320,12 +372,13 @@ function chapLabel() {
   return !t || same ? `Chapter ${c + 1} of ${R.chapters.length}` : t;
 }
 bus.addEventListener('opened', () => {
+  if (player.cur < 0) { const rProg = $('#readerProgressBar'); if (rProg) rProg.style.width = '0%'; }
   paintVoice(); setSpeed(player.speed); paintSleep(); mediaMeta(); paintMarkLists(); updateProgress(); paintMini(); paintOffline();
   $('#rChap').textContent = chapLabel();
 });
 bus.addEventListener('chapter', () => {
   $('#rChap').textContent = chapLabel();
-  paintMarkLists(); mediaMeta(); paintMini();
+  paintMarkLists(); updateProgress(); mediaMeta(); paintMini();
 });
 bus.addEventListener('marks', paintMarkLists);
 
