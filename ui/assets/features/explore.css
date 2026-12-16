@@ -16,6 +16,7 @@
 .xp-chip[aria-pressed="true"]:hover { background: var(--accent); border-color: var(--accent); filter: brightness(1.06); }
 [data-polarity=dark] .xp-chip[aria-pressed="true"],
 [data-theme=dark] .xp-chip[aria-pressed="true"],
+[data-theme=nocturne] .xp-chip[aria-pressed="true"],
 [data-theme=dusk] .xp-chip[aria-pressed="true"],
 [data-theme=oled] .xp-chip[aria-pressed="true"] {
   background: var(--accent); color: var(--on-accent); border-color: var(--accent);

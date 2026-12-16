@@ -30,6 +30,7 @@
 
 /* ---------- search header ---------- */
 .pal__head{
+  flex:none;
   display:flex;
   align-items:center;
   gap:10px;
@@ -53,9 +54,14 @@
   font:400 15px/1.4 var(--f-ui);
   outline:none;
   padding:2px 0;
+  -webkit-appearance:none;
+  appearance:none;
 }
 .pal__input::placeholder{color:var(--ink-2);opacity:.8}
-.pal__input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
+.pal__input::-webkit-search-decoration,
+.pal__input::-webkit-search-cancel-button,
+.pal__input::-webkit-search-results-button,
+.pal__input::-webkit-search-results-decoration{-webkit-appearance:none;appearance:none;display:none}
 .pal__clear{
   all:unset;
   box-sizing:border-box;
@@ -89,7 +95,7 @@
 
 /* ---------- results listbox ---------- */
 .pal__body{
-  flex:1;
+  flex:1 1 auto;
   min-height:0;
   overflow-y:auto;
   overscroll-behavior:contain;
@@ -291,6 +297,7 @@
 /* ---------- dark polarity & mobile ---------- */
 [data-polarity=dark] .palette,
 [data-theme=dark] .palette,
+[data-theme=nocturne] .palette,
 [data-theme=dusk] .palette,
 [data-theme=oled] .palette{
   background:color-mix(in srgb,var(--slip) 92%,transparent);

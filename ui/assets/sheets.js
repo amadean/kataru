@@ -5,10 +5,10 @@ import { resolvedTheme, setTheme } from './theme.js';
 import { renderBlocks } from './host.js';
 import * as offline from './offline.js';
 
-const THEME_VALUES = new Set(['auto', 'daylight', 'paper', 'sage', 'dusk', 'oled']);
+const THEME_VALUES = new Set(['auto', 'daylight', 'paper', 'sage', 'nocturne', 'dusk', 'oled']);
 function normalizeThemePref(v) {
   if (v === 'light') return 'sage';
-  if (v === 'dark') return 'dusk';
+  if (v === 'dark') return 'nocturne';
   return THEME_VALUES.has(v) ? v : 'auto';
 }
 

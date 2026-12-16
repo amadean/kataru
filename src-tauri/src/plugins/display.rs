@@ -29,7 +29,7 @@ const ALIGN: [&str; 2] = ["left", "justify"];
 const FONTS: [&str; 2] = ["ui", "book"]; // Switzer (UI) or Gambetta (book)
 const HIGHLIGHTS: [&str; 4] = ["mark", "underline", "sentence", "none"];
 const COLORS: [&str; 3] = ["mark", "accent", "ink"]; // tokens from the app's theme palette
-const SURFACES: [&str; 6] = ["auto", "daylight", "paper", "sage", "dusk", "oled"];
+const SURFACES: [&str; 7] = ["auto", "daylight", "paper", "sage", "nocturne", "dusk", "oled"];
 const FLAGS: [&str; 2] = ["focus", "listen"];
 
 pub fn plugin() -> Plugin {
@@ -274,7 +274,7 @@ mod tests {
         assert_eq!(opts["font"], json!(["ui", "book"]));
         assert_eq!(opts["hl"], json!(["mark", "underline", "sentence", "none"]));
         assert_eq!(opts["color"], json!(["mark", "accent", "ink"]));
-        assert_eq!(opts["surface"], json!(["auto", "daylight", "paper", "sage", "dusk", "oled"]));
+        assert_eq!(opts["surface"], json!(["auto", "daylight", "paper", "sage", "nocturne", "dusk", "oled"]));
     }
 
     #[tokio::test]
@@ -314,7 +314,7 @@ mod tests {
     async fn surface_roundtrip_and_validation() {
         let (_dir, kit) = kit();
         assert_eq!(get(&kit).await["prefs"]["surface"], "auto");
-        for surface in ["daylight", "paper", "sage", "dusk", "oled", "auto"] {
+        for surface in ["daylight", "paper", "sage", "nocturne", "dusk", "oled", "auto"] {
             let (status, out) = put(&kit, json!({"surface": surface})).await;
             assert_eq!(status, 200, "{surface} -> {out}");
             assert_eq!(out["prefs"]["surface"], surface);
@@ -417,7 +417,7 @@ mod tests {
                     let p = &out["prefs"];
                     prop_assert!([1, 2, 3, 4, 5].contains(&p["size"].as_i64().unwrap_or(-1)));
                     prop_assert!(["mark", "underline", "sentence", "none"].contains(&p["hl"].as_str().unwrap_or("")));
-                    prop_assert!(["auto", "daylight", "paper", "sage", "dusk", "oled"].contains(&p["surface"].as_str().unwrap_or("")));
+                    prop_assert!(["auto", "daylight", "paper", "sage", "nocturne", "dusk", "oled"].contains(&p["surface"].as_str().unwrap_or("")));
                 }
                 Ok(())
             })

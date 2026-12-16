@@ -158,7 +158,7 @@ impl FishClient {
             v.set_sensitive(true);
             headers.insert(reqwest::header::AUTHORIZATION, v);
         }
-        headers.insert(reqwest::header::USER_AGENT, reqwest::header::HeaderValue::from_static("kataru/0.10"));
+        headers.insert(reqwest::header::USER_AGENT, reqwest::header::HeaderValue::from_static("kataru/0.11"));
         let http = reqwest::Client::builder()
             .default_headers(headers)
             .timeout(Duration::from_secs(180))

@@ -20,7 +20,7 @@ export const LOCAL_OPTIONS = {
   font: ['ui', 'book'],
   hl: ['mark', 'underline', 'sentence', 'none'],
   color: ['mark', 'accent', 'ink'],
-  surface: ['auto', 'daylight', 'paper', 'sage', 'dusk', 'oled'],
+  surface: ['auto', 'daylight', 'paper', 'sage', 'nocturne', 'dusk', 'oled'],
   focus: [false, true],
   listen: [false, true],
 };
@@ -30,6 +30,7 @@ export const SURFACES = [
   { id: 'daylight', label: 'Daylight', polarity: 'light', bg: '#FAFBF9', ink: '#131A17', accent: '#1B5E4B' },
   { id: 'paper', label: 'Paper', polarity: 'light', bg: '#F6EFE2', ink: '#2B2116', accent: '#235A49' },
   { id: 'sage', label: 'Sage', polarity: 'light', bg: '#E6EDE9', ink: '#0F3329', accent: '#1D5C4B' },
+  { id: 'nocturne', label: 'Nocturne', polarity: 'dark', bg: '#141210', ink: '#F2EAE0', accent: '#EAB564' },
   { id: 'dusk', label: 'Dusk', polarity: 'dark', bg: '#11171B', ink: '#DCE3E0', accent: '#8DD0DC' },
   { id: 'oled', label: 'OLED', polarity: 'dark', bg: '#000000', ink: '#D9E0DD', accent: '#9BD9E4' },
 ];
@@ -38,6 +39,7 @@ export const SURFACE_POLARITY = {
   daylight: 'light',
   paper: 'light',
   sage: 'light',
+  nocturne: 'dark',
   dusk: 'dark',
   oled: 'dark',
 };

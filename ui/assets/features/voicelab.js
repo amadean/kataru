@@ -765,10 +765,12 @@ export default function init(host) {
     const box = document.getElementById('vlFavSettings');
     if (!box) return;
     const items = [...VL.favs.values()];
-    box.replaceChildren(
+    const nodes = [
       h('div', { class: 'vl__sechead' }, h('h3', { class: 'h3', text: 'Favorite voices' }),
         h('p', { class: 'small muted', text: items.length ? 'Tap one to make it the default.' : 'Star a voice on the Voices page to keep it here.' })),
-      items.length ? h('div', { class: 'stack vl__favlist' }, ...items.map((v) => {
+    ];
+    if (items.length) {
+      nodes.push(h('div', { class: 'stack vl__favlist' }, ...items.map((v) => {
         const use = h('button', { class: 'key chip', type: 'button' }, faceFor(v),
           h('span', { text: v.title || 'Voice' }));
         use.addEventListener('click', async () => {
@@ -787,7 +789,9 @@ export default function init(host) {
           } catch (e) { toast(e.message); }
         });
         return h('div', { class: 'vl__favrow' }, use, rm);
-      })) : null);
+      })));
+    }
+    box.replaceChildren(...nodes);
   }
 
   host.add('settingsSections', {
